@@ -61,7 +61,7 @@ UX de call:
 - Dropdown de capability (`loadOptions` do registry atual)
 - Params em JSON **ou** resource mapper gerado pela capability
 - `includeAuditInOutput` (default `true`; use `false` no branch do agente)
-- Budget opcional: com `maxToolCallsPerTurn` > 0, `toolCallCount` omitido/`0` conta como chamada `#1`
+- Com `maxToolCallsPerTurn` positivo, o servidor conta as chamadas entre os itens da execução. Um `toolCallCount` inicial omitido ou zero começa em 1. Entre execuções, o workflow precisa manter o contador por turno.
 - Processa **todos** os input items (list / call / validate)
 - `validate` falha se o registry incluir capabilities admin (`clientAccess` / `userAccess`)
 
@@ -129,18 +129,23 @@ MCP Server
 
 ## Contrato de saída (`tools/call`)
 
+Exemplo de consulta sem registros com **Include Audit In Output** desativado.
+
 ```json
 {
-  "content": [{ "type": "text", "text": "<JSON rows ou mensagem amigável>" }],
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"message\":\"No records found for the provided filters.\"}"
+    }
+  ],
   "meta": {
     "capability": "contas_receber_vencidas",
-    "rowCount": 50,
-    "truncated": true,
+    "rowCount": 0,
+    "truncated": false,
     "executionMs": 312,
-    "emptyResult": false
-  },
-  "isError": false,
-  "audit": { "...opcional..." }
+    "emptyResult": true
+  }
 }
 ```
 
@@ -149,7 +154,7 @@ Regras:
 - `content[0].text` = JSON das rows ou mensagem amigável (vazio/erro)
 - `meta.truncated` = `true` quando `!emptyResult && rowCount >= maxRows` efetivo
 - `meta.emptyResult` espelha resultado vazio do Plug
-- Falhas Plug → `isError: true` com texto amigável
+- Falhas Plug → `isError: true` com texto amigável. Em caso de sucesso, `isError` fica ausente.
 - Credenciais/tokens nunca em `content`
 - Não encaminhar `audit` ao modelo; persistir à parte se precisar
 
@@ -166,7 +171,7 @@ O AI Hub **não** injeta audit sozinho. O workflow preenche no MCP Server:
 - `auditUserId` (default `anonymous`)
 - `auditSessionId` (vazio → UUID **por call** — ruim para correlacionar conversa)
 - `includeAuditInOutput`
-- `maxToolCallsPerTurn` + `toolCallCount` para budget duro
+- `maxToolCallsPerTurn` e `toolCallCount` para limitar as chamadas. O workflow deve controlar esses valores fora dos parâmetros escolhidos pelo modelo.
 
 Padrão: [examples/README.md](./examples/README.md).
 

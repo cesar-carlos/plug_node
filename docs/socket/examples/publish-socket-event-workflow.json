@@ -4,6 +4,7 @@
     {
       "parameters": {
         "resource": "tools",
+        "toolCategory": "socket",
         "operation": "publishSocketEvent",
         "publishChannel": "rest",
         "eventName": "client:custom.status.changed",

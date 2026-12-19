@@ -6,7 +6,7 @@
 - `Channel = Socket`
 - a operação selecionada é compatível com Socket
 
-O node autentica por REST, abre uma conexão Socket.IO no namespace `/consumers`, aguarda `connection:ready` e envia o comando pelo evento `agents:command`.
+O node autentica por REST, abre uma conexão Socket.IO no namespace `/consumers`, aguarda `connection:ready` e usa o transporte compatível com a versão do nó.
 
 ## Operações Compatíveis
 
@@ -21,15 +21,17 @@ No `typeVersion 1` do nó, Socket está disponível para:
 - `Get Agent Profile`
 - `Get Client Token Policy`
 
-No `typeVersion 2` (padrão atual), `Execute Batch` também pode usar Socket quando o servidor suporta `agents:command`.
+O `typeVersion 2` é o padrão para novos nós. Além das operações acima, permite **Execute Batch** e **Bulk Insert SQL** por Socket.
 
 ## Recursos fora deste guia
 
-`Channel = Socket` aplica-se apenas a **`Resource = SQL`**. Operações em **Client Access**, **User Access** e **Tools** usam REST (ou fluxos Socket próprios, como _Publish_ / _Wait_ / trigger), não o canal SQL descrito aqui.
+**Agent Action I/O** e **SQL Extensions** têm um [seletor próprio de canal](../guia-acoes-remotas-n8n.md#preparar-o-computador-e-o-n8n) com REST, Socket ou Relay. As regras de fallback deste guia se aplicam ao recurso SQL. **Client Access** e **User Access** usam REST. Para publicar ou aguardar eventos, veja [Tools → Socket](./custom-events.md).
 
 Lista canónica de operações do pacote: [README do pacote `n8n-nodes-plug-database`](../../packages/n8n-nodes-plug-database/README.md#supported-operations).
 
 ## Fluxo
+
+O diagrama ilustra o caminho direto pelo evento `agents:command`. As mensagens de stream só aparecem quando o agente devolve a resposta em blocos.
 
 ```mermaid
 sequenceDiagram
@@ -61,7 +63,7 @@ Para comandos únicos com `command.id` preenchido, o node usa `String(command.id
 
 O runtime só aceita `agents:command_response`, `agents:command_stream_chunk`, `agents:command_stream_complete` e `agents:stream_pull_response` que correspondem ao `requestId` e ao `streamId` ativos.
 
-Para comando único, se o **probe** de capability (`rpc.discover`) falhar por timeout, o node pode cair para relay **antes** de emitir o comando real. Depois que `agents:command` já foi enviado, timeout **não** faz fallback para relay (evita double-execution). Para `Execute Batch`, o servidor precisa responder com correlação no transporte `agents:command`; caso contrário, use REST ou atualize o servidor.
+Veja as [condições de fallback](#fallback) antes de decidir como tratar uma falha de conexão.
 
 ## Contrato mínimo do servidor
 
@@ -122,18 +124,17 @@ O teto absoluto do cliente é 1 000 chunks por pull. Quando o servidor envia um 
 
 ## Timeouts
 
-O node trabalha com dois timeouts distintos:
+A [política de prazos](../performance-and-reliability.md#timeouts-and-cancellation) distingue conexão, espera pelo Hub e inatividade do stream.
 
-- **`commandTimeoutMs`** — tempo máximo aguardando a resposta completa após o comando ser enviado. Configurado via `Timeout (MS)` no node.
-- **`connectTimeoutMs`** — tempo máximo aguardando o `connection:ready`. O valor padrão é 10 s, mas é **sempre limitado ao `commandTimeoutMs`**. Se `Timeout (MS)` for 5 s, o connect timeout também é 5 s, não 10 s.
-
-> **Idle timer, não wall-clock:** o timer de comando é um _idle timer_ que se reinicia a cada evento recebido (chunk, resposta, pull ACK). Um stream lento que envia um chunk a cada 29 s com `Timeout = 30 s` nunca expira, porque cada chunk reinicia o contador. O `commandTimeoutMs` representa o tempo máximo de silêncio, não a duração total da operação.
-
-Para streams muito longos, se quiser um limite de duração total, aplique-o fora do node (por exemplo, via nó `Wait` ou lógica de abort no workflow).
+- A espera por `connection:ready` tem teto de 10 segundos.
+- Para `sql.execute`, `sql.executeBatch` e `sql.bulkInsert`, o Hub usa o maior valor entre o prazo solicitado para a chamada e `options.timeout_ms` acrescido de 5 segundos, limitado a 360 segundos. O transporte soma mais 5 segundos. Com ambos os prazos solicitados em 15 segundos, a espera do Hub é de 20 segundos e a do transporte é de 25 segundos.
+- Durante um stream, apenas respostas, blocos, conclusões e confirmações de pull da própria requisição renovam o prazo de inatividade. O transporte não impõe uma duração total ao stream.
 
 ## Fallback
 
-O node prefere `agents:command` para `Channel = Socket` (typeVersion 2). Fallback para relay ocorre **somente** quando o probe de capability falha (timeout em `rpc.discover`) **antes** de emitir o comando real. Timeout ou resposta não correlacionada **depois** de `agents:command` propaga o erro — não há segundo dispatch via relay. `Execute Batch` via Socket exige `agents:command` com correlação; se o servidor não suportar, use REST ou atualize o servidor.
+O `typeVersion 1` usa relay. O `typeVersion 2` prefere `agents:command`. Se a sondagem `rpc.discover` expirar **antes do envio do comando real**, o cliente pode usar relay para um comando único. Depois do envio, a perda da resposta não provoca outro envio por relay.
+
+No modo guiado, **Execute Batch** reúne vários comandos SQL em uma única chamada `sql.executeBatch`. Um array de requisições JSON-RPC no transporte direto exige respostas correlacionadas por `agents:command`. Se o servidor não oferecer esse recurso, configure REST antes de iniciar o lote.
 
 ## Metadados de Saída
 

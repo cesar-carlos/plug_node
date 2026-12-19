@@ -2,7 +2,7 @@
 
 Eventos customizados permitem que um workflow publique ou aguarde mensagens `client:custom.*` no Plug.
 
-Existem duas operações em `Plug Database > Resource = Tools`:
+Em **Plug Database**, selecione **Resource → Tools** e **Tool Category → Socket**. Escolha uma das duas operações.
 
 - `Publish Socket Event`
 - `Wait for Socket Event`
@@ -12,7 +12,7 @@ Existem duas operações em `Plug Database > Resource = Tools`:
 O nome precisa começar com `client:custom.` e seguir o formato:
 
 ```text
-client:custom.[A-Za-z0-9._:-]
+^client:custom\.[A-Za-z0-9][A-Za-z0-9._:-]{0,113}$
 ```
 
 Limites aplicados localmente:
@@ -35,6 +35,7 @@ client:custom.sync-2026.done
 Use:
 
 - `Resource = Tools`
+- `Tool Category = Socket`
 - `Operation = Publish Socket Event`
 
 Campos principais:
@@ -98,6 +99,7 @@ Campos habituais incluem `success`, `eventId`, `eventName`, `recipients`, `reque
 Use:
 
 - `Resource = Tools`
+- `Tool Category = Socket`
 - `Operation = Wait for Socket Event`
 
 Essa operação é one-shot:

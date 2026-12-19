@@ -1,43 +1,34 @@
-# Exemplos de Socket
+# Workflows para importar no n8n
 
-Os ficheiros JSON em [`examples/`](./examples/) são workflows mínimos importáveis no n8n.
+Escolha um JSON e importe-o no n8n. Os arquivos estão em [examples/](./examples/). Alguns contêm um único nó para incorporar a um workflow. Nos exemplos com credenciais, selecione as credenciais da sua instância pelo editor. Os identificadores ilustrativos, como `__CONFIGURE_IN_N8N__`, precisam ser substituídos. Mantenha os tokens nas credenciais.
 
-### Checklist pós-importação
+## SQL e eventos
 
-1. Associe o nó à credencial **`Plug Database Account API`** (ou crie uma e selecione-a).
-2. Substitua `__CONFIGURE_IN_N8N__` no `id` da credencial no JSON pelo id real da credencial na sua instância (após importar, o n8n costuma pedir remapeamento).
-3. Preencha **`Agent ID`** e **`Client Token`** no nó ou deixe os defaults válidos na credencial, conforme a operação.
-4. Confirme que a **URL base** do Plug na credencial corresponde ao ambiente (produção vs teste).
+| Exemplo                                                                                    | O que configurar e verificar                                                                                                                                       |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [SQL via Socket](./examples/sql-socket-workflow.json)                                      | Preencha os padrões de agente e token na conta. A consulta de teste usa `SELECT 1 AS ok` e dispensa tabelas. Confira a resposta no modo **Chunk Items**.           |
+| [Publicar por REST](./examples/publish-socket-event-workflow.json)                         | O evento é `client:custom.status.changed`. Para cada nova publicação, use uma chave de idempotência própria. Confira `recipients`.                                 |
+| [Aguardar um evento](./examples/wait-for-socket-event-workflow.json)                       | Aguarda `client:custom.order.finished` por até 60 segundos após a inscrição. Para testar com o exemplo de publicação, use o mesmo nome nos dois nós.               |
+| [Trigger de eventos customizados](./examples/socket-event-trigger-workflow.json)           | Escuta `client:custom.status.changed` e `client:custom.order.created`. Ative a escuta antes da publicação.                                                         |
+| [Trigger de perfil do agente](./examples/socket-event-trigger-agent-profile-workflow.json) | Escuta `client:agent.profile.updated`. O exemplo exige assinatura. Confira a [chave e o identificador](./payload-frame.md#assinatura-hmac) na credencial da conta. |
 
-| Cenário                                  | Ficheiro                                                                                                          |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| SQL via Socket                           | [`sql-socket-workflow.json`](./examples/sql-socket-workflow.json)                                                 |
-| Publicar evento (REST)                   | [`publish-socket-event-workflow.json`](./examples/publish-socket-event-workflow.json)                             |
-| Aguardar um evento (one-shot)            | [`wait-for-socket-event-workflow.json`](./examples/wait-for-socket-event-workflow.json)                           |
-| Trigger (eventos customizados)           | [`socket-event-trigger-workflow.json`](./examples/socket-event-trigger-workflow.json)                             |
-| Trigger (`client:agent.profile.updated`) | [`socket-event-trigger-agent-profile-workflow.json`](./examples/socket-event-trigger-agent-profile-workflow.json) |
+### Testar a entrega entre dois workflows
 
-Validação no repositório: `npm run migrate:workflows:check-examples` (deve terminar sem migrações pendentes).
+1. No primeiro workflow, inicie o trigger de eventos customizados e aguarde a confirmação da inscrição.
+2. No segundo, execute **Tools → Socket → Publish Socket Event** com o evento `client:custom.status.changed` do exemplo.
+3. Confira o número de destinatários na publicação e o valor `ready` em `{{ $json.payload.status }}` no workflow receptor.
 
-## Notas rápidas
+Para receber um único evento na execução atual, use **Wait for Socket Event**. Uma mensagem publicada antes da confirmação da inscrição pode se perder. Se não puder controlar a ordem, mantenha o [trigger contínuo](./socket-event-trigger.md) ativo. Veja os [limites de payload e anexos](./custom-events.md#limites-de-payload-e-anexos).
 
-- **SQL:** com `responseMode = chunkItems` use streams ou muitas linhas; para respostas pequenas, `aggregatedJson` costuma bastar (ver parâmetros no JSON de exemplo).
-- **Publish:** REST é o caminho mais compatível para anexos grandes; Socket evita HTTP extra quando o fluxo já está em `/consumers` (detalhes em [Eventos customizados](./custom-events.md)).
-- **Trigger perfil do agent:** use o JSON dedicado ou [Socket Event Trigger](./socket-event-trigger.md).
+## Ações remotas e SQL Extensions
 
-## Padrões de workflow
+Estes exemplos começam em **REST**. Para testar **Socket** ou **Relay**, ajuste **Channel** em cada nó Plug. Mantenha **Retry On Fail** desativado e confira as [permissões no agente](../guia-acoes-remotas-n8n.md#preparar-o-computador-e-o-n8n).
 
-### Um workflow publica, outro escuta
+| Exemplo                                                                           | Preparação                                                                                                                                                                                                       |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Eco UTF-8](./examples/action-account-echo-workflow.json)                         | Selecione a conta em todos os nós Plug, configure os padrões do agente e informe o Action ID em `Referencia`. Confira o [formato do eco esperado](../guia-acoes-remotas-n8n.md#teste-de-eco-com-término-normal). |
+| [Leitura completa em blocos](./examples/action-complete-output-workflow.json)     | Configure o mesmo eco e a conta. Habilite armazenamento binário externo e [persista os blocos com o checkpoint](../guia-acoes-remotas-n8n.md#leitura-completa-output_drained-e-checkpoint).                      |
+| [Saúde e identificação da fonte](./examples/sql-extensions-account-workflow.json) | Selecione a conta e substitua `SUBSTITUA_BANCO`. O exemplo faz apenas consultas.                                                                                                                                 |
+| [Catálogo paginado](./examples/catalog-acceptance-workflow.json)                  | Use a conta e três credenciais **Plug Agent API** separadas para os cenários de acesso permitido, lista vazia e recusa. Confira os [resultados esperados](../workflow-examples.md#authorized-action-catalog).    |
 
-**Workflow A:** `Plug Database > Tools > Publish Socket Event` — `Event Name = client:custom.invoice.ready`, `Payload JSON` com o identificador (por exemplo `invoiceId`).
-
-**Workflow B:** `Plug Database Socket Event Trigger` — `Event Source = Custom Events`, mesmos nomes de evento; nos nós seguintes use expressões como `{{$json.payload.invoiceId}}`.
-
-### Resposta one-shot na mesma execução
-
-1. Dispare a ação assíncrona que deve gerar o evento de retorno.
-2. Use `Wait for Socket Event` com o `Event Name` de retorno esperado.
-3. Ajuste `Listen Timeout (MS)` acima do tempo máximo de processamento.
-4. Continue o fluxo com `{{$json.payload}}`.
-
-Evita manter um trigger ativo quando a espera pertence só a uma execução.
+Na raiz do repositório, `npm run migrate:workflows:check-examples` detecta migrações pendentes nos JSON desta pasta. A execução no n8n depende das credenciais, do Hub e do agente configurados.

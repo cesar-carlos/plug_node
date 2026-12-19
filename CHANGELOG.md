@@ -19,6 +19,12 @@ The package changelog (`packages/n8n-nodes-plug-database/CHANGELOG.md`) is canon
 - Add `output_drained` and opt-in Read Complete Output with bounded external binary storage, cancellation and resumable checkpoints. Require the completed event before accepting complete output.
 - Improve Action I/O diagnostics in Portuguese with operation-specific recovery and connection, version and clock checks, without automatic replay.
 
+## [3.8.2] - 2026-11-06
+
+- Validate agent and RPC response identities across REST, Socket and relay, including batch replies and notifications.
+- Enforce row and command limits, reject incompatible coalesced batches and preserve per-item errors with Continue On Fail.
+- Stop scheduling parallel work after a failure and avoid dispatching cancelled relay requests.
+
 ## [3.8.1] - 2026-11-05
 
 - Action I/O preflight errors identify the permissions or identifiers to check. Disconnect diagnostics distinguish read-only calls from dispatched mutations.

@@ -2,20 +2,18 @@
 
 ## Credential model
 
-The node keeps a single simple credential:
+The [credential fields](../packages/n8n-nodes-plug-database/README.md#credentials) separate Hub login from agent authorization. The account test checks Hub login at a fixed API address. SQL allows per-node overrides of the account defaults.
 
-- `User (email)`
-- `Password`
-- `Agent ID`
-- `Client Token`
+For Agent Action I/O and SQL Extensions, **Agent Credential Source** defaults to a separate **Plug Agent API** credential so existing workflows retain their bindings. Account-only mode is explicit. The selected source supplies both fields together and a denial never triggers a switch. See [workflow use and safety](./communication-alignment.md#workflow-use-and-safety).
 
-The API base URL is fixed in code.
+The Plura.ai trigger uses its own **Plura.ai Automations API** credential.
 
 ## Unified package
 
 - `Plug Database` is the only visible database tool entry.
 - SQL operations expose `Channel = REST | Socket`.
-- Socket mode enables the `Chunk Items` output mode.
+- Agent Action I/O and SQL Extensions expose `Channel = REST | Socket | Relay` and require explicit recovery after a lost response.
+- SQL Socket mode enables the `Chunk Items` output mode.
 - Tools operations include REST and Socket Event publish where applicable.
 - Local PDF and barcode runtime dependencies are included, so Cloud verification is not assumed from the package name alone.
 
@@ -25,7 +23,7 @@ The API base URL is fixed in code.
 - `Plug Database` is the consolidated tool entry
 - triggers and webhook-driven nodes stay workflow-only
 - hidden compatibility wrappers stay workflow-only and must not create duplicate top-level tool entries
-- event listening in tool sessions should go through `Plug Database > Tools > Wait for Socket Event`
+- event listening in tool sessions should go through `Plug Database > Tools > Socket > Wait for Socket Event`
 
 ## Output behavior
 

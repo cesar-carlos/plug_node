@@ -57,12 +57,12 @@ Each node execution that uses `Channel = Socket` opens a Socket.IO connection th
 - The first Socket command in an execution incurs connect + `connection:ready` (typically < 200 ms on LAN, higher on WAN); later items on the same managed transport skip that when the socket stays connected.
 - Soft token rotation recreates the socket on the next idle `ensureTransport` (immediately when no command is active).
 - When many **separate** executions run in parallel each holds its own connection for the duration of the command.
-- The `connectTimeoutMs` is always capped to `commandTimeoutMs`, so a very low `Timeout (MS)` on the node also constrains how long the client waits for `connection:ready`.
+- The [shared timeout policy](../performance-and-reliability.md#timeouts-and-cancellation) caps the connection wait at 10 seconds and computes the command timeout separately.
 - For high-frequency, low-latency use cases, prefer `Execute Batch` (single connection, multiple commands) over multiple individual executions, or use `Channel = REST` when sub-second latency is not critical.
 - Failed relay commands end the conversation even when conversation reuse is enabled, so agent stream capacity is released.
 - Relay executes for the same `agentId` are serialized so a shared conversation is never ended while another command is in flight.
 
-The `commandTimeoutMs` behaves as an **idle timer**, not a wall-clock deadline. It resets on every incoming event (chunk, response, stream pull ACK). A slow stream that produces one chunk every N seconds will keep resetting the timer as long as N < `commandTimeoutMs`. There is currently no separate maximum-total-duration limit at the transport layer.
+During an active SQL stream, `commandTimeoutMs` limits inactivity. Only correlated responses, chunks, completion events and pull acknowledgements renew it. Outgoing pulls and other requests do not extend the wait. The transport imposes no absolute stream deadline.
 
 ## Performance notes and known constraints
 

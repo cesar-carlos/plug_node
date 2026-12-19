@@ -1,8 +1,10 @@
 # Workflow Examples
 
-## Account-only credentials (new package capability)
+[Remote actions](#account-only-credentials) · [SQL](#validate-access) · [Socket](#query-rows-over-socket) · [Tools](#generate-a-pdf-document) · [All importable examples](./socket/examples.md)
 
-These examples require a package build that exposes **Agent Credential Source**. They cannot run in account-only mode on older installed versions. Import them and select your account credential on every Plug node; no credential IDs or tokens are embedded.
+## Account-only credentials
+
+Account-only workflows require **Agent Credential Source**, available since version 3.9.0. Import them and select your account credential on every Plug node; no credential IDs or tokens are embedded.
 
 - [UTF-8 echo with one account credential](./socket/examples/action-account-echo-workflow.json): configure the saved echo Action ID in Referencia. Validate Run and Run send inputBase64 directly. The final check requires complete output, exit code 0 and exactly the 11 bytes of ação 🌱 after the script's PLUG_REMOTE_ECHO= prefix, joining chunks before decoding UTF-8. The example expects empty stderr and limits output verification to 8 MiB. A workflow timeout does not cancel the remote process; retain execution_id for reconciliation.
 - [SQL Extensions with one account credential](./socket/examples/sql-extensions-account-workflow.json): reads agent health and source identity. Replace SUBSTITUA_BANCO before execution; it performs no SQL writes.
@@ -25,6 +27,14 @@ Import [the catalog acceptance workflow](./socket/examples/catalog-acceptance-wo
 | Denied catalog | With **On Error → Continue**, `json.error` contains `ACTION_IO_UNAUTHORIZED`, `scope_or_action_denied` and `retryable: false`. Branch on `error` before inspecting any input fields carried through by Continue On Fail. |
 
 With **On Error → Stop Workflow**, the denied node stops execution. It reports “O agente negou acesso ao catálogo de ações” and identifies the local permissions to check. The acceptance harness also executes this variant on its own. See [real workflow validation](./communication-alignment.md#real-n8n-workflow).
+
+## Draining Action I/O pages
+
+Continue Read I/O using `next_sequence` and `next_offsets` until the `completed` event is consumed. Page-level `terminal` and `output_complete` describe process/capture state on the agent, not whether all output has been delivered. Require `completed.output_complete === true` and no `failure`; an incomplete completion is an error, not a reason to poll forever. An empty terminal page without a previously consumed completion must fail closed. Preserve byte order and decode UTF-8 only after joining the bytes.
+
+### Complete output with bounded binary storage
+
+Import [the complete-output example](./socket/examples/action-complete-output-workflow.json) with version 3.9.0 or later installed. It preserves preflight and uses only the account credential. Read Complete Output replaces the page loop and returns ordered binary references plus a checkpoint. Configure external binary storage first; inspect stop_reason, output_drained and output_complete before consuming the result. Persist partial binary data and its checkpoint together before resuming the same execution. This example does not automatically restart the process or persist checkpoints for you.
 
 ## Validate access
 
@@ -115,7 +125,7 @@ When several upstream items each carry a small batch payload, enable **Coalesce 
 [{ "sql": "SELECT TOP 1 * FROM Vendedor" }]
 ```
 
-Use the same **Additional Options** on every item. The node returns one output item with `__plug.coalescedItemCount` when metadata is enabled.
+Use the same agent, client credentials, operation, mode, channel and **Additional Options** on every item. **Continue On Fail** disables coalescing so each item can report its own error. The node returns one output item with `__plug.coalescedItemCount` when metadata is enabled.
 
 ## Query rows with page-based pagination
 
@@ -146,6 +156,8 @@ ORDER BY CodCliente;
 Expected result: the first page of rows matching the current n8n item.
 
 ## Insert a row with parameters
+
+The following write examples change data. Use a staging database and test records. Confirm the affected rows before repeating a request with an uncertain outcome.
 
 Use `Plug Database` with:
 
@@ -287,7 +299,7 @@ Use `Plug Database` with:
 - operation: `HTML to PDF`
 - HTML: an HTML string from a previous node or an expression
 - CSS: optional inline stylesheet for the rendered document
-- browser: `Browser Executable Path`, `PLUG_TOOLS_CHROME_EXECUTABLE_PATH`, or an installed Chrome channel
+- browser: `Browser Executable Path`, `PLUG_TOOLS_BROWSER_EXECUTABLE_PATH`, or an installed Chrome channel
 - PDF options: set `PDF Media`, `Wait Until`, `Render Delay (ms)`, and output size limits for larger templates
 - metadata: set `Metadata Property` if the input JSON already uses `__plugTools`
 
@@ -408,11 +420,3 @@ Use `Plug Database > Tools > CSV to JSON` for CSV inputs that may have rows of v
 - options: `header = true`, `skipEmptyLines = true`
 
 Since 3.0.0 the tool tolerates `FieldMismatch` warnings (rows with more or fewer fields than the header). Only fatal Papa Parse errors abort the parse, so real-world CSVs with stray rows still come through.
-
-### Draining Action I/O pages
-
-Continue Read I/O using `next_sequence` and `next_offsets` until the `completed` event is consumed. Page-level `terminal` and `output_complete` describe process/capture state on the agent, not whether all output has been delivered. Require `completed.output_complete === true` and no `failure`; an incomplete completion is an error, not a reason to poll forever. An empty terminal page without a previously consumed completion must fail closed. Preserve byte order and decode UTF-8 only after joining the bytes.
-
-### Complete output with bounded binary storage
-
-Import [the complete-output example](./socket/examples/action-complete-output-workflow.json) with the new package installed. It preserves preflight and uses only the account credential. Read Complete Output replaces the page loop and returns ordered binary references plus a checkpoint. Configure external binary storage first; inspect stop_reason, output_drained and output_complete before consuming the result. Persist partial binary data and its checkpoint together before resuming the same execution. This example does not automatically restart the process or persist checkpoints for you.

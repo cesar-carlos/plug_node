@@ -1,11 +1,11 @@
 # Communication patterns
 
-Choose the transport by resource. Authentication, catalog and access management use REST. The command paths below share a Hub login, but differ in how they handle a lost response.
+Choose the transport by resource. Login, the agent directory and access management use REST. The authorized action catalog follows the channel selected for Agent Action I/O. The command paths below share a Hub login, but differ in how they handle a lost response.
 
-| Resource                            | REST                                          | Socket on `/consumers`                                            | Recovery                                                                                                                                                    |
-| ----------------------------------- | --------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Legacy SQL commands                 | `POST /api/v1/agents/commands`                | TypeVersion 2 prefers `agents:command`. TypeVersion 1 uses relay. | A failed capability probe can select relay for an eligible single command **before dispatch**. A timeout after emission does not trigger a switch to relay. |
-| Agent Action I/O and SQL Extensions | Same bridge, dedicated single-dispatch client | Direct socket or a relay conversation with the selected agent     | No automatic replay, credential refresh retry, relay fast path or transport fallback. Use the original operation identity to inspect the outcome.           |
+| Resource                            | REST                                          | Socket on `/consumers`                                            | Recovery                                                                                                                                                     |
+| ----------------------------------- | --------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Legacy SQL commands                 | `POST /api/v1/agents/commands`                | TypeVersion 2 prefers `agents:command`. TypeVersion 1 uses relay. | A capability probe timeout can select relay for an eligible single command **before dispatch**. A timeout after emission does not trigger a switch to relay. |
+| Agent Action I/O and SQL Extensions | Same bridge, dedicated single-dispatch client | Direct socket or a relay conversation with the selected agent     | No automatic replay, credential refresh retry, relay fast path or transport fallback. Use the original operation identity to inspect the outcome.            |
 
 ### REST flow
 

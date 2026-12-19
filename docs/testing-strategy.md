@@ -8,6 +8,14 @@ Vitest and coverage use matching `5.0.5` versions. Fork isolation and serial fil
 
 Runtime regression cases exercise number-to-words results in English and Brazilian Portuguese, fractions and negatives, CSV Unicode/quotes, asynchronous JSONata, Markdown, JSON Schema formats, and PDF loading cleanup on success and failure. Run the real browser smoke with `PLUG_TEST_REAL_PDF=1`; a default skip does not establish Chromium validation.
 
+On Windows, if the Playwright-managed Chromium build is missing, point the PDF smoke test at a local browser. From the repository root in PowerShell, adjust the Chrome path if needed. These variables apply to the current shell.
+
+```powershell
+$env:PLUG_TEST_REAL_PDF = '1'
+$env:PLUG_TOOLS_BROWSER_EXECUTABLE_PATH = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+npm run test:root -- tests/internal/plugToolsPdfSmoke.test.ts
+```
+
 `npm run pack:check` checks npm's legacy and npm 12 JSON formats without relaxing tarball size gates, installs two host profiles, and exercises installed native tools in a third profile. This local package validation does not contact Plug services.
 
 Windows validation passed with the native watch smoke. Linux validation in Docker with Node `24.18.0` passed clean installation, compiler/API resolution, typecheck, build, architecture, lint and all three tarball profiles, including native PDF/image operations. Watch did not detect the first edit after initial compilation, on both the Windows bind mount and an ext4 Docker volume. The watch gate remains active; full Linux validation is not approved. This matches the behavior reported in [TypeScript issue 63646](https://github.com/microsoft/TypeScript/issues/63646); the [upstream watcher fix](https://github.com/microsoft/typescript-go/pull/4661) does not justify changing the frozen `7.0.2` inventory automatically. Revalidate the same smoke when adopting an approved compiler release or another supported Linux environment.

@@ -4,12 +4,11 @@ This guide covers Agent Action I/O, SQL Extensions and their acceptance evidence
 
 ## Implemented scope
 
-- Add an Agent Action I/O resource with ten operations and separate Hub
-  authentication and locally provisioned agent credential roles.
+- Agent Action I/O exposes eleven [operations](../packages/n8n-nodes-plug-database/README.md#supported-operations). **Read Complete Output** uses repeated bounded **Read I/O** calls and adds no new RPC method.
 - Use dedicated single-dispatch REST/socket/relay transports, bounded pages and
   caller-owned stable action keys, message IDs, sequences, cursors and offsets.
-- Preserve opaque canonical base64, n8n binary input/output and structured
-  uncertainty; never reinterpret accepted/written as business success.
+- Support Base64, UTF-8 text and n8n binary input. Preserve output bytes and
+  structured uncertainty. An input receipt alone cannot prove business success.
 - Validate method-specific responses against the shared Hub fixture corpus.
 - Add SQL Extensions: `sql.describeSource`, `sql.describeSchema`,
   `sql.operation.execute/get/cancel`, and `agent.getHealth`. Plans retain typed
@@ -58,7 +57,7 @@ explicit Find Execution/Get Execution/Get Input Status call with original IDs.
 Unknown outcomes require business reconciliation; a new key is a new intent.
 SQL cancellation acceptance similarly does not establish rollback.
 
-Each call has a 30-second response budget; readIo waits at most 20 seconds.
+Each transport request has a 30-second response budget. A single `readIo` long poll waits at most 20 seconds. [Read Complete Output](./guia-acoes-remotas-n8n.md#leitura-completa-output_drained-e-checkpoint) also bounds the entire read by elapsed time, bytes, pages and chunks.
 SQL's plan timeout (up to 300 seconds) is separate: a response timeout can leave
 the durable operation running, so query the original identity. Legacy SQL keeps
 its existing timeout. I/O enforces 512 KiB logical JSON/1 MiB wire envelope;
@@ -229,11 +228,11 @@ above. The default-disabled production feature policy remains unchanged.
 
 ## Installed n8n acceptance for account credentials (2026-11-07)
 
-The unreleased account-source change was tested from its npm tarball in an isolated n8n **2.45.7** container. The tarball still carries the development manifest version **3.8.2**; this evidence does not mean the published 3.8.2 package contains the new option. Changesets will assign the release version.
+The account credential source shipped in [3.9.0](../packages/n8n-nodes-plug-database/CHANGELOG.md#390). The test below used a pre-release tarball in an isolated n8n **2.45.7** container. Its development manifest still said **3.8.2**. The published 3.8.2 package lacks this option.
 
 Eight Plug nodes executed through the real n8n CLI and encrypted credential store: Action I/O catalog and SQL Extensions health, each with account-only credentials, an ignored stale separate binding, an old workflow without the source parameter, and explicit separate credentials. All passed over REST. A synthetic TLS Hub was bound to the package's fixed hostname; the container's external network was disconnected before execution. No staging or Campo e Lavoura credentials were used.
 
-The two [account-only importable examples](./workflow-examples.md#account-only-credentials-new-package-capability) also passed in that installed runtime. The echo fixture splits the emoji across two Read I/O pages and verifies unchanged inputBase64, all 11 UTF-8 input bytes, output_complete and exit code 0. The SQL example reads health and source identity. Socket/relay credential selection and failure diagnostics are covered by automated transport-boundary tests, not by this REST-only installed-runtime fixture.
+The two [account-only importable examples](./workflow-examples.md#account-only-credentials) also passed in that installed runtime. The echo fixture splits the emoji across two Read I/O pages and verifies unchanged inputBase64, all 11 UTF-8 input bytes, output_complete and exit code 0. The SQL example reads health and source identity. Socket/relay credential selection and failure diagnostics are covered by automated transport-boundary tests, not by this REST-only installed-runtime fixture.
 
 Reproduce with npm run test:n8n:credentials. Requires Docker, OpenSSL and registry access for installation. It creates and removes its own container, never reads .env or config.local.json, and writes a safe report to tmp/credential-source-n8n/report.json. The default image is n8nio/n8n:2.45.7; PLUG_N8N_TEST_IMAGE can select an already cached image, and the report records its actual n8n version. PLUG_FIXTURE_OPENSSL selects the OpenSSL executable when needed.
 

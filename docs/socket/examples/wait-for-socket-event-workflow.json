@@ -4,6 +4,7 @@
     {
       "parameters": {
         "resource": "tools",
+        "toolCategory": "socket",
         "operation": "waitForSocketEvent",
         "eventName": "client:custom.order.finished",
         "listenTimeoutMs": 60000,

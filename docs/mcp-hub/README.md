@@ -1,29 +1,36 @@
 # Plug MCP Hub
 
-Esta pasta documenta o **Plug MCP Hub**: a camada que expõe capacidades de negócio (SQL/Tools governados) a agentes de IA no n8n.
+O **Plug MCP Server** executa consultas e ferramentas autorizadas dentro do n8n. O **Plug AI Hub** gera o prompt e a configuração do agente.
+
+## Primeiro teste
+
+1. Importe o [workflow de referência](./examples/mcp-hub-reference.workflow.json) e selecione a credencial de conta nos três nós **Plug MCP Server**.
+2. Em cada nó, mantenha **Authoring Mode → JSON**. Troque **Capability Definitions JSON** para o modo **Fixed** e cole o [catálogo piloto](./examples/pilot-capabilities.json).
+3. No nó **Wire Hub Config**, adicione `mcpOperation: 'validate',` logo após `...hub,` no objeto `json`. Execute o workflow e confira a validação. Mude o valor para `'list'` e execute de novo para conferir o catálogo.
+4. Revise [permissões e limites por turno](./ai-hub-rules.md#limite-de-tool-calls) e siga o [guia dos exemplos](./examples/README.md) para configurar a integração.
 
 ## Status da implementação
 
-| Fase                      | Status           | Notas                                                                                    |
-| ------------------------- | ---------------- | ---------------------------------------------------------------------------------------- |
-| Proto-V1 (`usableAsTool`) | Disponível       | Sem governance centralizada; útil só para smoke tests                                    |
-| V1 (MCP Server + AI Hub)  | **Implementado** | Registry JSON/Visual; `list`/`call`/`validate`; SQL + Tools; governance; UX de authoring |
-| V2 / V3                   | Planejado        | Ver [roadmap.md](./roadmap.md)                                                           |
+| Fase                      | Status           | Notas                                                                     |
+| ------------------------- | ---------------- | ------------------------------------------------------------------------- |
+| Proto-V1 (`usableAsTool`) | Disponível       | Acesso direto, sem regras centralizadas do MCP Server                     |
+| V1 (MCP Server + AI Hub)  | **Implementado** | Catálogo em JSON ou visual, validação, listagem e execução de SQL e Tools |
+| V2 / V3                   | Planejado        | Ver [roadmap.md](./roadmap.md)                                            |
 
 ## Documentos
 
-| Documento                                    | Conteúdo                                                       |
-| -------------------------------------------- | -------------------------------------------------------------- |
-| [overview.md](./overview.md)                 | Problema, visão, conceitos                                     |
-| [architecture.md](./architecture.md)         | Camadas, envelope, audit, responsabilidades                    |
-| [capability-nodes.md](./capability-nodes.md) | Como authorar definitions (SQL/Tools + governance)             |
-| [ai-hub-rules.md](./ai-hub-rules.md)         | Prompt, guardrails e comportamento da IA                       |
-| [roadmap.md](./roadmap.md)                   | Fases V1–V3                                                    |
-| [examples/](./examples/)                     | Pack piloto + workflow de referência (**fonte de verdade UX**) |
+| Documento                                    | Conteúdo                                            |
+| -------------------------------------------- | --------------------------------------------------- |
+| [overview.md](./overview.md)                 | Problema, visão, conceitos                          |
+| [architecture.md](./architecture.md)         | Camadas, envelope, audit, responsabilidades         |
+| [capability-nodes.md](./capability-nodes.md) | Como definir consultas, ferramentas e regras de uso |
+| [ai-hub-rules.md](./ai-hub-rules.md)         | Prompt, guardrails e comportamento da IA            |
+| [roadmap.md](./roadmap.md)                   | Fases V1–V3                                         |
+| [examples/](./examples/)                     | Catálogo piloto e workflow de referência            |
 
 ## Relação com o pacote
 
-O MCP Hub **não substitui** o `Plug Database`. Ele orquestra acima do transporte compartilhado:
+O MCP Server usa os mesmos módulos de execução do Plug Database. O protocolo funciona dentro do n8n, sem iniciar um servidor HTTP ou stdio.
 
 ```
 IA / AI Agent
@@ -35,6 +42,4 @@ shared/mcp + shared/n8n/mcpCapabilityExecution
 plug_server hub → Agente ERP
 ```
 
-Na V1 as capabilities são definitions no **Plug MCP Server** (JSON ou Visual Builder). Não há discovery de nós filhos no canvas. Credenciais e auth continuam no stack Plug.
-
-Começo rápido: [examples/pilot-capabilities.json](./examples/pilot-capabilities.json) + [examples/mcp-hub-reference.workflow.json](./examples/mcp-hub-reference.workflow.json).
+Na V1, defina as capacidades no próprio **Plug MCP Server**, em JSON ou pelo **Visual Builder**. O nó usa o catálogo configurado e as credenciais Plug. Outros nós presentes no canvas não entram automaticamente no catálogo.

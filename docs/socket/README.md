@@ -1,43 +1,29 @@
 # Socket no Plug Database
 
-Esta pasta documenta a superfície Socket do pacote `n8n-nodes-plug-database`.
-
-O pacote expõe Socket de três formas:
-
-- `Plug Database` com `Resource = SQL` e `Channel = Socket` para executar comandos Plug pelo namespace `/consumers`.
-- `Plug Database` com `Resource = Tools` para publicar ou aguardar eventos `client:custom.*`.
-- `Plug Database Socket Event Trigger` para escutar eventos de forma contínua enquanto o workflow está ativo.
-
-Todos os fluxos autenticados usam a credencial `Plug Database Account API`. Os campos `User`, `Password`, `Default Agent ID`, `Default Client Token`, `Payload Signing Key` e `Payload Signing Key ID` vêm da mesma credencial global.
-
-A documentação desta pasta está em **português**, exceto [implementation notes](./implementation-notes.md) (**inglês**), onde estão caminhos `shared/`, contratos TypeScript e notas para quem altera o código do monorepo.
-
-## Arquivos
-
-- [Glossário](./glossary.md): termos Socket reutilizados nos guias.
-- [SQL Via Socket](./sql-socket.md): execução de SQL, batch, fallback e modos de resposta.
-- [Eventos Customizados](./custom-events.md): publicar eventos, aguardar um evento e limites de payload/anexos.
-- [Socket Event Trigger](./socket-event-trigger.md): trigger contínuo, reconnect, backpressure, deduplicação e segurança.
-- [PayloadFrame](./payload-frame.md): envelope usado no Socket, gzip e assinatura HMAC.
-- [Exemplos](./examples.md): exemplos práticos de envio, escuta inline, trigger e SQL via Socket (inclui [workflows JSON](./examples/) verificados pelo migrador).
-- [Troubleshooting](./troubleshooting.md): sintomas, códigos de erro e ações recomendadas.
-- [Implementation notes](./implementation-notes.md) (EN): contratos partilhados, helpers de sessão e limites operacionais do repositório.
+O pacote usa Socket.IO no namespace `/consumers`. A credencial **Plug Database Account API** autentica a conta no Hub. Para testar os fluxos, escolha um dos [workflows importáveis](./examples.md).
 
 ## Quando usar cada opção
 
-| Objetivo                                       | Onde configurar                                                               |
-| ---------------------------------------------- | ----------------------------------------------------------------------------- |
-| SQL com menor latência ou stream               | `Plug Database > SQL`, `Channel = Socket` ([SQL via Socket](./sql-socket.md)) |
-| SQL mais compatível / servidores antigos       | `Channel = REST` (mesmo doc)                                                  |
-| Avisar outros consumidores (`client:custom.*`) | `Tools > Publish Socket Event` ([Eventos customizados](./custom-events.md))   |
-| Esperar um único evento na mesma execução      | `Tools > Wait for Socket Event` ([Eventos customizados](./custom-events.md))  |
-| Escuta contínua com fila e reconnect           | [Socket Event Trigger](./socket-event-trigger.md)                             |
+| Objetivo                                                                          | Configuração no n8n                                                                                       |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Consultar dados ou receber resultados em blocos                                   | [SQL → Socket](./sql-socket.md)                                                                           |
+| Executar uma ação ou ler a saída de um processo                                   | [Agent Action I/O](../guia-acoes-remotas-n8n.md#primeiro-workflow-passo-a-passo) → Socket ou Relay        |
+| Consultar a saúde do agente, inspecionar tabelas ou gerenciar uma escrita durável | [SQL Extensions](../guia-acoes-remotas-n8n.md#sql-extensions-no-n8n) → Socket ou Relay                    |
+| Publicar um evento                                                                | [Tools → Socket → Publish Socket Event](./custom-events.md#publicar-evento), com envio por REST ou Socket |
+| Aguardar um evento na execução atual                                              | [Tools → Socket → Wait for Socket Event](./custom-events.md#aguardar-um-evento)                           |
+| Iniciar uma execução a cada evento                                                | [Plug Database Socket Event Trigger](./socket-event-trigger.md)                                           |
+
+Em **Agent Action I/O** e **SQL Extensions**, confira a [origem da credencial do agente](../guia-acoes-remotas-n8n.md#preparar-o-computador-e-o-n8n). O canal é explícito. Se a resposta se perder, [retome a operação](../guia-acoes-remotas-n8n.md#retomar-após-timeout-desconexão-ou-reinício-do-n8n) com os identificadores originais.
+
+## Referências
+
+- [Glossário](./glossary.md) e [PayloadFrame](./payload-frame.md) explicam nomes de eventos, compressão, limites e assinatura.
+- [Diagnóstico de Socket](./troubleshooting.md) reúne sintomas, códigos de erro e ações recomendadas.
+- [Notas de implementação](./implementation-notes.md) e [padrões de comunicação](../communication-patterns.md) detalham os contratos e o ciclo das conexões em inglês.
 
 ## Namespace e Eventos
 
-Todos os fluxos Socket usam o namespace `/consumers`.
-
-Eventos de comando:
+Comandos diretos usam os seguintes eventos.
 
 - `connection:ready`
 - `agents:command`
@@ -47,7 +33,9 @@ Eventos de comando:
 - `agents:stream_pull`
 - `agents:stream_pull_response`
 
-Eventos customizados:
+No relay, `relay:conversation.start` abre a conversa. O cliente envia `relay:rpc.request` e aguarda `relay:rpc.response`. A confirmação `relay:rpc.accepted` por si só não comprova a execução.
+
+Publicação e escuta usam os eventos abaixo.
 
 - `socket:event.publish`
 - `socket:event.published`
@@ -58,7 +46,7 @@ Eventos customizados:
 - `client:custom.*`
 - `client:agent.profile.updated`
 
-Fluxo resumido:
+O diagrama mostra os caminhos após o login.
 
 ```mermaid
 flowchart LR
@@ -66,7 +54,9 @@ flowchart LR
   B --> C["Socket.IO /consumers"]
   C --> D["connection:ready"]
   D --> E{"Modo"}
-  E -->|"SQL"| F["agents:command"]
+  E -->|"Comando direto"| F["agents:command"]
+  E -->|"Relay"| R["relay:conversation.start"]
+  R --> S["relay:rpc.request"] --> T["relay:rpc.response"]
   E -->|"Publicar evento"| G["socket:event.publish"]
   E -->|"Escutar evento"| H["socket:event.subscribe"]
   F --> I["response / chunks / complete"]
@@ -76,6 +66,6 @@ flowchart LR
 
 ## Segurança e dados sensíveis
 
-Não registe SQL, payloads completos, tokens, senhas, chaves de assinatura nem anexos em base64 em logs externos. Em saída, use `Include Plug Metadata` para `json.__plug` seguro (ver [Troubleshooting](./troubleshooting.md#socket-diagnostico-saida)).
+Não registre SQL, payloads completos, tokens, senhas, chaves de assinatura nem anexos em base64 em logs externos. Em saída, use `Include Plug Metadata` para `json.__plug` seguro (ver [Troubleshooting](./troubleshooting.md#socket-diagnostico-saida)).
 
 Integridade dos frames: [PayloadFrame — assinatura HMAC](./payload-frame.md#assinatura-hmac) e tabela em [Troubleshooting](./troubleshooting.md#socket-troubleshoot-hmac).

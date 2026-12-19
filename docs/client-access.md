@@ -15,6 +15,12 @@ Use this resource when the n8n workflow runs **as a client** that needs to:
 
 All operations authenticate with the same `Plug Database Account API` credential used by the SQL resource. The client identity is implicit in the access token issued by `/client-auth/login`.
 
+## Read the n8n output
+
+List operations emit one item per record. Use `{{ $json.agentId }}` for the agent and `{{ $json.status }}` for its status. When **Include Plug Metadata** is enabled, `__plug` carries the operation, item index and pagination fields. An empty list emits zero items. If the workflow needs to handle an empty page, enable **Always Output Data** and check for a missing record before proceeding.
+
+Request, revoke and token operations each emit a summary with `success`, `operation`, resource identifiers and `raw`. The examples below show selected fields. Keep both `clientToken` and `raw.clientToken` out of logs and shared outputs.
+
 ## Operations
 
 ### List Client Agents
@@ -25,32 +31,23 @@ Returns the agents the client currently has access to, with pagination.
 
 Fields:
 
-- `Status Filter`: `Active`, `Inactive`, or `All`
+- `Agent Status`: `Active`, `Inactive`, or `All`
 - `Search`: optional substring match against the agent name
-- `Page`, `Page Size`: standard pagination
-- `Refresh`: optional flag to force the server to re-fetch the underlying agent metadata
+- **Return All** to collect pages, or **Page** and **Page Size** for one page
+- `Refresh Live Agent State`: optional flag to force the server to re-fetch the underlying agent metadata
 
-Response shape:
+Example n8n item with metadata hidden
 
 ```json
 {
-  "agents": [
-    {
-      "agentId": "uuid",
-      "name": "Agent name",
-      "status": "active",
-      "isHubConnected": true,
-      "hasClientToken": true,
-      "profileVersion": 3,
-      "createdAt": "2026-01-12T...",
-      "updatedAt": "2026-05-26T..."
-    }
-  ],
-  "agentIds": ["uuid"],
-  "count": 1,
-  "total": 1,
-  "page": 1,
-  "pageSize": 50
+  "agentId": "uuid",
+  "name": "Agent name",
+  "status": "active",
+  "isHubConnected": true,
+  "hasClientToken": true,
+  "profileVersion": 3,
+  "createdAt": "2026-01-12T...",
+  "updatedAt": "2026-05-26T..."
 }
 ```
 
@@ -58,7 +55,7 @@ Response shape:
 
 `GET /client/me/agents/:agentId`
 
-Returns a single agent with the same record shape as the list operation, wrapped in `{ agent: ... }`.
+The node unwraps the agent returned by the Hub. Use the same top-level fields as in **List Client Agents**.
 
 ### List Access Requests
 
@@ -68,30 +65,23 @@ Returns the access requests created by this client. Useful to monitor approvals 
 
 Fields:
 
-- `Status Filter`: `Pending`, `Approved`, `Rejected`, `Expired`, `Revoked`, or `All`
+- `Request Status`: `Pending`, `Approved`, `Rejected`, `Expired`, `Revoked`, or `All`
 - `Search`, `Page`, `Page Size`: standard list controls
 
-Response shape:
+Example n8n item with metadata hidden
 
 ```json
 {
-  "items": [
-    {
-      "id": "request-uuid",
-      "agentId": "uuid",
-      "agentName": "Agent name",
-      "status": "pending",
-      "retryCount": 0,
-      "requestedAt": "...",
-      "createdAt": "...",
-      "updatedAt": "...",
-      "decidedAt": null,
-      "decisionReason": null
-    }
-  ],
-  "total": 1,
-  "page": 1,
-  "pageSize": 50
+  "id": "request-uuid",
+  "agentId": "uuid",
+  "agentName": "Agent name",
+  "status": "pending",
+  "retryCount": 0,
+  "requestedAt": "...",
+  "createdAt": "...",
+  "updatedAt": "...",
+  "decidedAt": null,
+  "decisionReason": null
 }
 ```
 
@@ -103,7 +93,7 @@ Requests access to one or more agents in a single call.
 
 Fields:
 
-- `Agent IDs (JSON)`: array of agent UUIDs
+- **Agent IDs** — add one **Agent ID** entry per target
 
 Response shape:
 
@@ -128,7 +118,7 @@ Each list tells you what the server did with the input:
 
 `DELETE /client/me/agents/:agentId` (single) or `DELETE /client/me/agents` with body `{ "agentIds": [...] }` (batch).
 
-Choose `Revoke Mode = Single` for one agent or `Revoke Mode = Batch` for many. The single mode is preferred when revoking a specific agent because it produces a more precise audit trail.
+Choose `Revoke Mode = Single Agent` for one agent or `Revoke Mode = Batch` for many. The single mode is preferred when revoking a specific agent because it produces a more precise audit trail.
 
 Response shape:
 
@@ -136,34 +126,36 @@ Response shape:
 {
   "revokeMode": "single",
   "agentId": "uuid",
-  "revokedCount": 1,
-  "response": { ... }
+  "revokedCount": 1
 }
 ```
 
-or for batch:
+For a batch, the summary includes the target list.
 
 ```json
 {
   "revokeMode": "batch",
   "agentIds": ["uuid-a", "uuid-b"],
-  "revokedCount": 2,
-  "response": { ... }
+  "revokedCount": 2
 }
 ```
+
+The optional `response` field contains the Hub response body when available. `revokedCount` counts the requested targets. Check the access list to verify the result.
 
 ### Get Client Token
 
 `GET /client/me/agents/:agentId/client-token`
 
-Returns the `Client Token` currently configured for this client on the given agent. Useful when the workflow needs to inject the token into another tool.
+Returns the stored token for this client and agent. If only its presence matters, use `hasClientToken` from **List Client Agents**.
 
 Response shape:
 
 ```json
 {
   "agentId": "uuid",
-  "clientToken": "token-value-or-null"
+  "clientToken": null,
+  "hasClientToken": false,
+  "cleared": true
 }
 ```
 
@@ -173,12 +165,12 @@ Response shape:
 
 `PUT /client/me/agents/:agentId/client-token`
 
-Sets or clears the `Client Token` used by this client on the given agent. Pass `null` to clear.
+Stores or clears the token on the Hub. To clear it, enable **Clear Stored Client Token**. The node sends JSON `null`.
 
 Fields:
 
 - `Agent ID`: target agent
-- `Client Token`: new token value or `null`
+- `Client Token` — required when **Clear Stored Client Token** is off
 
 Response shape mirrors `Get Client Token`.
 
@@ -194,17 +186,15 @@ Response shape mirrors `Get Client Token`.
 
 ### Token rotation
 
-1. `Get Client Token` to capture the current value.
-2. Generate the new token externally (or via your secret store).
-3. `Set Client Token` with the new value.
-4. Update any downstream credential storage.
-
-The Plug Database node always uses the token from the credential or the node parameter at execution time, so rotation takes effect on the next execution without restart.
+1. Obtain the replacement token from the agent administrator.
+2. If the workflow manages a Hub copy, use **Set Client Token** to replace it.
+3. Update the relevant n8n credential and any SQL node overrides. Saving the Hub copy does not update the n8n credential.
+4. Run **Validate Context** for SQL or **Validate Run** for an authorized action with the [selected credential source](./communication-alignment.md#workflow-use-and-safety).
 
 ### Decommission an agent
 
 1. Confirm with `Get Client Agent` that the agent is still listed.
-2. Run `Set Client Token` with `null` to forget the credential.
+2. Run `Set Client Token` with **Clear Stored Client Token** enabled to forget the credential.
 3. Run `Revoke Agent Access` to drop the access record.
 
 ## Error handling

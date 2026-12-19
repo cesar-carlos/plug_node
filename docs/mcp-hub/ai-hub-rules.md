@@ -9,17 +9,22 @@ Guardrails técnicos      →  bloqueiam o perigoso independente da IA
 
 ## O que o Plug AI Hub emite
 
-O nó **não** executa tools. Output:
+O **Plug AI Hub** gera a configuração usada pelo agente e pelo **Plug MCP Server**. Exemplo de saída abreviada.
 
 ```json
 {
   "systemPrompt": "...",
   "maxToolCallsPerTurn": 3,
-  "forbiddenCapabilityNames": []
+  "forbiddenCapabilityNames": [],
+  "wiring": {
+    "systemPrompt": "...",
+    "maxToolCallsPerTurn": 3,
+    "forbiddenCapabilityNamesJson": "[]"
+  }
 }
 ```
 
-Wire `systemPrompt` no AI Agent; `maxToolCallsPerTurn` e `forbiddenCapabilityNames` no **Plug MCP Server** (via Code node — [examples/README.md](./examples/README.md)).
+Associe `systemPrompt` à mensagem de sistema do AI Agent. O **Plug MCP Server** pode herdar o limite e os nomes proibidos pelo campo `wiring`. Consulte o [exemplo de configuração](./examples/README.md).
 
 O prompt runtime é montado em inglês por `shared/mcp/systemPrompt.ts`. Blocos configuráveis: identity, scope, sensitive data, operational limits. O restante é fixo (DATA SOURCES, TOOL USAGE, ERRORS, INTEGRITY).
 
@@ -100,7 +105,7 @@ Valores monetários e datas no formato local do usuário. Não despejar JSON té
 | ------------------------- | ------------------------------------------------------------------- |
 | Validação de params       | Tipo, required, min/max antes do banco                              |
 | `requireAtLeastOneFilter` | Recusa call sem filtro                                              |
-| `maxToolCallsPerTurn`     | Recusa se `toolCallCount` exceder (wire do workflow)                |
+| `maxToolCallsPerTurn`     | Conta chamadas entre itens e verifica `toolCallCount` do workflow   |
 | `maskedColumns`           | `[redacted]`                                                        |
 | SELECT-only               | Rejeita SQL que não seja SELECT                                     |
 | Admin block               | `clientAccess` / `userAccess` fora do catálogo e do call            |
@@ -110,14 +115,14 @@ Valores monetários e datas no formato local do usuário. Não despejar JSON té
 
 ## Erros → mensagem amigável
 
-| Situação                         | O que dizer ao usuário                        |
-| -------------------------------- | --------------------------------------------- |
-| Validação de params / governance | Parâmetros inválidos ou filtros insuficientes |
-| Timeout / agent offline          | Sistema indisponível; tentar de novo          |
-| 403 / denied                     | Acesso não autorizado                         |
-| 429                              | Muitas consultas; aguardar                    |
-| `emptyResult`                    | Sem registros para os filtros                 |
-| Replay `-32014`                  | Transparente (retry interno)                  |
+| Situação                         | O que dizer ao usuário                                |
+| -------------------------------- | ----------------------------------------------------- |
+| Validação de params / governance | Parâmetros inválidos ou filtros insuficientes         |
+| Timeout / agent offline          | Sistema indisponível; tentar de novo                  |
+| 403 / denied                     | Acesso não autorizado                                 |
+| 429                              | Muitas consultas; aguardar                            |
+| `emptyResult`                    | Sem registros para os filtros                         |
+| Replay `-32014`                  | Solicitação repetida. Verifique o resultado anterior. |
 
 Nunca expor `code`, `correlationId`, stack ou JSON-RPC ao usuário.
 
@@ -146,6 +151,8 @@ Nunca expor Client Access / User Access a agentes de atendimento.
 
 ## Limite de tool calls
 
+O MCP Server conta as chamadas entre os itens da mesma execução. Se um turno envolver várias execuções, o workflow precisa manter o contador e informar em `toolCallCount` o número da chamada atual, começando em 1. Reinicie a contagem a cada novo turno. Mantenha esses campos, as definições e a configuração do Hub fora dos parâmetros gerados pelo modelo.
+
 | Cenário                  | Sugestão                    |
 | ------------------------ | --------------------------- |
 | Consulta simples         | 2–3                         |
@@ -162,8 +169,6 @@ Nunca expor Client Access / User Access a agentes de atendimento.
 - [ ] Registry validado (`validate`) + pack sem admin
 - [ ] Testes: param faltando, vazio, truncado, forbidden, budget
 
-## Technical enforcement and trust boundaries
+## Autorização e auditoria
 
-The MCP runner counts calls across input items in one execution. Across separate executions, the workflow must maintain and supply the current call ordinal; the node does not persist a per-session quota. Keep the counter, capability definitions, forbidden names, and Hub wiring under workflow-owner control, outside model-generated parameters.
-
-An explicitly configured AI Hub must resolve successfully; resolution errors stop execution instead of silently dropping its policy. Audit user/session IDs are correlation metadata, not authorization. Server-side permissions attached to Plug credentials remain authoritative.
+Se o workflow indicar um AI Hub específico e o servidor não conseguir localizá-lo, a execução para. As permissões associadas às credenciais Plug determinam o acesso. Use os identificadores de usuário e sessão para correlacionar registros de auditoria. Eles não concedem permissões.

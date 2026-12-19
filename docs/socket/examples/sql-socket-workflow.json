@@ -8,9 +8,7 @@
         "channel": "socket",
         "inputMode": "guided",
         "responseMode": "chunkItems",
-        "agentId": "agent-1",
-        "clientToken": "client-token",
-        "sql": "select * from customers limit 100",
+        "sql": "SELECT 1 AS ok",
         "includePlugMetadata": true
       },
       "id": "plug-example-sql-socket",
