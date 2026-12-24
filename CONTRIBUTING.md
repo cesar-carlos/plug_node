@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for contributing to the Plug Database workspace.
+Start with [AGENTS.md](AGENTS.md). Search the [implementation index](docs/implementation-index.md) by operation, symptom or filename. Run the linked test with `npm run test:root -- tests/internal/actionReadAll.test.ts`, substituting the matching path. See [test selection](docs/testing-strategy.md#select-a-test) for other suites.
 
 ## Before opening a pull request
 
@@ -10,21 +10,17 @@ Thanks for contributing to the Plug Database workspace.
 4. Run `npm run test:e2e` when your change affects transport, authentication, or output behavior (requires `.env`; see [tests/e2e/README.md](tests/e2e/README.md)).
 5. Add a changeset with `npm run changeset` when package behavior changes.
 
-Read the project rules indexed by [AGENTS.md](AGENTS.md) before changing architecture. Follow the [regression policy](docs/testing-strategy.md#regression-policy): every bug fix includes an automated regression test, improvements need behavioral evidence, and performance claims need reproducible before/after measurements. Include commands, actual results and any missing validation in the PR description. Manual checks and skipped E2E tests do not replace automated regression coverage. For documentation changes, run `npm run format:check` and `npm run verify:doc-links`. Check exported workflows with `npm run migrate:workflows:check-examples`. For rule changes, also run `npm run verify:rules`.
+Follow the [regression policy](docs/testing-strategy.md#regression-policy) for fixes, improvements and performance claims. Include commands, actual results and missing validation in the PR description. For protocol changes, use the [Hub contract checklist](docs/hub-contract-alignment.md#when-the-server-contract-changes).
 
-Hub contract notes for maintainers: [docs/hub-contract-alignment.md](docs/hub-contract-alignment.md).
+## Documentation and rules
 
-## Scope checklist
-
-- package: `n8n-nodes-plug-database`
-- shared core
-- docs
-- CI / tooling
+- Preserve the language of each document. Maintainer guides are primarily in English. The team guide and documentation indexes are in Portuguese.
+- When a feature, test or section moves, update its entry in the [implementation index](docs/implementation-index.md) in the same change. Keep one searchable line per task with the source, a focused check and a link to the owning section.
+- Run `npm run format:check` and `npm run verify:doc-links`. Check that each changed fragment opens the intended heading. For workflow exports run `npm run migrate:workflows:check-examples`. For rules run `npm run verify:rules` and confirm the scope in [AGENTS.md](AGENTS.md).
 
 ## Rules
 
 - preserve dependency boundaries enforced by `npm run verify:deps` and `.dependency-cruiser.js`: shared code must not import package code, and package code consumes shared modules through `generated/shared`
-- preserve the language of each existing document: maintainer documentation is primarily English, while the team guide and documentation index are Portuguese
 - do not commit `dist/`, `generated/`, `.env`, credential material, or contents of `tmp/` (local scratch / e2e log captures)
 - keep runtime dependencies scoped to the package features that require them
 - preserve the [credential selection rules](docs/ux-decisions.md#credential-model) and existing workflow defaults

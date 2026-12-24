@@ -22,6 +22,8 @@ Para começar, [instale o pacote e configure a credencial](../packages/n8n-nodes
 
 ## Desenvolver e publicar
 
+Para um ajuste pontual, abra o [índice de instruções](../AGENTS.md) e busque a operação no [índice de implementação](./implementation-index.md). Por exemplo, `rg -i 'checkpoint' docs/implementation-index.md` localiza o código, o teste e a seção do guia sobre retomada da leitura.
+
 | Assunto              | Referências                                                                                                                                                                                                                                                   |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Estrutura do projeto | [Visão geral](./project-summary.md), [arquitetura](./architecture.md), [decisões de UX](./ux-decisions.md) e [contribuição](../CONTRIBUTING.md)                                                                                                               |

@@ -42,7 +42,9 @@ Use `--check` in CI to exit with code 1 if migration is needed. For in-place upd
 
 ## Local development
 
-Use Node.js `24.18.0` (see [.nvmrc](./.nvmrc)) and npm `12.2.1`. From the repository root, install dependencies and run the local checks.
+For a targeted change, start with the [agent index](./AGENTS.md) and search the [implementation index](./docs/implementation-index.md) for the operation or symptom. Each entry points to the relevant source, check and guide.
+
+Use Node.js `24.18.0` (see [.node-version](./.node-version)) and npm `12.2.1`. Check `node -v` before installing dependencies. The [toolchain check](./scripts/verify-toolchain.mjs) requires this exact version. Run the following from the repository root.
 
 ```bash
 npm ci
@@ -57,7 +59,7 @@ npm run verify
 | Run [live integration tests](./tests/e2e/README.md) with a configured environment      | `npm run test:e2e`                                                        |
 | Record a package change                                                                | `npm run changeset`                                                       |
 
-Read [AGENTS.md](./AGENTS.md) and the [project rules](./.cursor/rules/) before architectural changes. Start with [architecture](./docs/architecture.md) and [contributing](./CONTRIBUTING.md) for source layout, testing and review.
+See [contributing](./CONTRIBUTING.md) for review and release requirements.
 
 ## Releases and support
 

@@ -1,7 +1,7 @@
 ---
 description: "Node.js-specific performance and runtime efficiency guidance"
-globs: ["packages/**/*.ts", "shared/**/*.ts", "scripts/**/*.mjs"]
-alwaysApply: true
+globs: ["shared/socket/**/*.ts", "shared/rest/**/*.ts", "shared/output/**/*.ts", "shared/n8n/plug*Parallelism.ts", "shared/n8n/plugSqlPerformanceHints.ts", "shared/n8n/actionIoReadAll.ts", "scripts/*bench*.mjs", "scripts/benchmarks/**"]
+alwaysApply: false
 ---
 
 # Performance Standards

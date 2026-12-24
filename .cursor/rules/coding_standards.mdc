@@ -1,7 +1,7 @@
 ---
 description: "Universal coding standards"
-globs: ["packages/**/*.ts", "shared/**/*.ts", "scripts/**/*.mjs", "**/*.test.ts", "**/*.spec.ts"]
-alwaysApply: true
+globs: ["packages/**/*.ts", "shared/**/*.ts", "scripts/**/*.mjs", "scripts/**/*.cjs", "scripts/**/*.cts", "tests/**/*.ts"]
+alwaysApply: false
 ---
 
 # Coding Standards

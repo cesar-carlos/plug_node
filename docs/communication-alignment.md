@@ -35,8 +35,11 @@ The selection applies equally to REST, Socket and relay. It never mixes fields f
 
 The account connection test checks Hub login only, not agent token scopes or action permissions. Use **Validate Run** for a read-only action check. The separate agent credential lint exception is scoped to this one class and tested; remove it when two-credential testing is available in n8n.
 
-Persist the action key, message ID and intended sequence before submitting.
+### Catalog and input
+
 **List Available Actions** returns one authorized page per input item, including an empty page. It requires negotiated I/O v1 and `agentActions.catalogVersion: 1`, plus the agent's list, run and I/O grants and action allowlist. Set Page Size to 1–50 (default 20). Leave Cursor empty on the first call, pass `next_cursor` unchanged to the next call with the same agent and client, and stop at `null`. A cursor invalidated by restart or a deleted boundary requires a fresh listing. Capability or authorization errors remain errors. Use Validate Run to check a selected action and trigger before launch.
+
+Persist the action key, message ID and intended sequence before submitting.
 `run` and `validateRun` share `io.version=1`, `mode=faithful`, initial-input and
 close selection. Missing initial input differs from an explicit empty block.
 `getExecution` suppresses legacy redacted text; retrieve original bytes with
@@ -44,6 +47,8 @@ close selection. Missing initial input differs from an explicit empty block.
 `binary.event_<sequence>` with stream and byte offset in JSON. No newline,
 encoding conversion or placeholder expansion is applied. Stored n8n binary
 input is read with a bounded stream and rejected above 64 KiB before dispatch.
+
+### Output and recovery
 
 Supply committed `after_sequence`, stdout and stderr offsets to Read I/O.
 The output includes `next_sequence` and `next_offsets`; commit these only after
@@ -56,6 +61,8 @@ reconnect, transport fallback or polling loop replays a command. Recovery is an
 explicit Find Execution/Get Execution/Get Input Status call with original IDs.
 Unknown outcomes require business reconciliation; a new key is a new intent.
 SQL cancellation acceptance similarly does not establish rollback.
+
+### Timeouts and transport limits
 
 Each transport request has a 30-second response budget. A single `readIo` long poll waits at most 20 seconds. [Read Complete Output](./guia-acoes-remotas-n8n.md#leitura-completa-output_drained-e-checkpoint) also bounds the entire read by elapsed time, bytes, pages and chunks.
 SQL's plan timeout (up to 300 seconds) is separate: a response timeout can leave
@@ -73,6 +80,8 @@ path; separate pending-read limits reserve control capacity. n8n input items are
 processed in order to preserve input sequences. Do not put a waiting read before
 a dependent input in the same sequential workflow: run reader and controller as
 separate workflow branches/executions. No connection or cursor is global.
+
+### Capability negotiation
 
 Static discovery never enables an extension. Every command is admitted or
 refused by the Hub's current authenticated agent capability negotiation and the
@@ -115,15 +124,19 @@ corrections; log: `tmp/e2e-logs/alignment-native-final.log` (initial run:
 isolated n8n execution tests. No real database SQL-operation transaction was
 executed; SQL evidence is contract and simulated transport testing.
 
-`tests/fixtures/action-io-shared.json` retains all 59 shared cases. Tests compare
-parsed corpus content against the sibling Hub when present; set
-`REQUIRE_PLUG_SERVER_CONTRACT=1` and `PLUG_SERVER_ROOT` to make that checkout
-mandatory. Formatting differences are irrelevant, semantic drift fails.
-`bridgeMethodInventory.test.ts` checks the guided action and SQL extension names plus the legacy method union against a pinned inventory. When the sibling sources are present or required, it also compares against the Hub bridge method list and the agent OpenRPC catalog. The catalog native fixture requested one action per page and found both authorized fixture actions over REST, Socket and relay. See `tmp/e2e-logs/catalog-native.log`.
-SQL canonical request/result snapshots are checked against `PLUG_AGENT_ROOT`;
-`REQUIRE_PLUG_AGENT_CONTRACT=1` makes that checkout mandatory. Focused Ajv/Zod
-parity cases cover valid plans and schema boundaries; runtime-only row/binding
-and byte-limit checks additionally enforce the agent's documented constraints.
+The catalog native fixture requested one action per page and found both authorized fixture actions over REST, Socket and relay. See `tmp/e2e-logs/catalog-native.log`.
+
+### Contract parity across repositories
+
+Tests read the working files in sibling checkouts when present. A local edit in another repository can affect the result. Check the reported file and revision before updating a snapshot. Record which checkout was used when reporting results.
+
+| Focused test                                                      | Local reference                                           | External reference                                                                            |
+| ----------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [SQL parity](../tests/internal/sqlContractParity.test.ts)         | [SQL snapshots](../tests/fixtures/sql-contracts/)         | Agent `docs/communication/schemas/`                                                           |
+| [Bridge methods](../tests/internal/bridgeMethodInventory.test.ts) | [Method inventory](../tests/fixtures/bridge-methods.json) | Agent `docs/communication/openrpc.json` and Hub `src/shared/constants/agent_bridge_parity.ts` |
+| [Action I/O](../tests/internal/actionIo.test.ts)                  | [Shared cases](../tests/fixtures/action-io-shared.json)   | Hub `contracts/action_io_shared_fixtures.json`                                                |
+
+`PLUG_AGENT_ROOT` defaults to `../plug_agente` and `PLUG_SERVER_ROOT` to `../plug_server`. Set `REQUIRE_PLUG_AGENT_CONTRACT=1` or `REQUIRE_PLUG_SERVER_CONTRACT=1` to require the corresponding files. SQL snapshots compare parsed JSON, so a change in schema structure can fail parity even if the tested plans still validate. The separate Ajv/Zod cases exercise plan boundaries. Runtime checks also enforce row, binding and byte limits.
 
 ## I/O continuity and queued commands
 

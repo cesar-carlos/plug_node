@@ -1,7 +1,7 @@
 ---
 description: "Project-specific folder structure conventions for the Plug Database n8n workspace"
-globs: ["packages/**/*.ts", "shared/**/*.ts", "scripts/**/*.mjs"]
-alwaysApply: true
+globs: ["packages/*/package.json", "packages/*/tsconfig.json", "scripts/sync-shared.mjs", "scripts/*package*.mjs", ".dependency-cruiser.js"]
+alwaysApply: false
 ---
 
 # Project Structure

@@ -1,6 +1,6 @@
 # Architecture
 
-The workspace builds one n8n package, [n8n-nodes-plug-database](../packages/n8n-nodes-plug-database/README.md). The [project summary](./project-summary.md) lists the five entry points.
+The workspace builds one n8n package, [n8n-nodes-plug-database](../packages/n8n-nodes-plug-database/README.md). The [project summary](./project-summary.md) lists the five entry points. The [implementation index](./implementation-index.md) maps individual changes to source files, tests and contracts.
 
 ## Execution flow
 
@@ -23,6 +23,8 @@ Edit [shared](../shared/) directly. `npm run sync-shared` copies the source to `
 - `n8n`: node description builders, MCP authoring/parameter parsing, and execution helpers
 - `mcp`: framework-independent capability registry, governance, envelopes, and audit sanitization
 - `tools`: reusable document, image, data, and security operations
+- `logging`: safe diagnostic metadata
+- `utils`: shared JSON, SQL text, URL, string and concurrency helpers
 
 ## Verification
 

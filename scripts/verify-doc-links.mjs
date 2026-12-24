@@ -25,6 +25,7 @@ const collectMarkdownFiles = (absoluteDir, acc) => {
 };
 
 const rootsToScan = [
+  path.join(rootDir, "AGENTS.md"),
   path.join(rootDir, "README.md"),
   path.join(rootDir, "CONTRIBUTING.md"),
   path.join(rootDir, "SECURITY.md"),
@@ -93,5 +94,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `Verified relative links in ${markdownFiles.length} Markdown file(s) under docs/, README, CONTRIBUTING, SECURITY, and package README.`,
+  `Verified relative links in ${markdownFiles.length} Markdown file(s) under docs/, AGENTS, README, CONTRIBUTING, SECURITY, and package README.`,
 );

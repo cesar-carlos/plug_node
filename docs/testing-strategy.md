@@ -1,12 +1,30 @@
 # Testing Strategy
 
+## Select a test
+
+Find the affected operation in the [implementation index](./implementation-index.md). Run its test from the repository root, then expand coverage to affected callers and transports.
+
+| Scope                                                                  | Command                                                     | Files selected                                                               |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| One test file                                                          | `npm run test:root -- tests/internal/actionReadAll.test.ts` | Replace the path with the linked internal or public test                     |
+| [Root suite](../vitest.config.mts)                                     | `npm run test:root`                                         | `tests/internal/` and `tests/public/`                                        |
+| [Package suite](../packages/n8n-nodes-plug-database/vitest.config.mts) | `npm run test:packages`                                     | The same `tests/public/` files under the package configuration               |
+| Socket protocol                                                        | `npm run test:socket:core` or `npm run test:socket:trigger` | Selected protocol or trigger tests listed in [package.json](../package.json) |
+| [Live E2E](../tests/e2e/README.md#commands)                            | `npm run test:e2e`                                          | Separate environment and configuration                                       |
+
+`npm test` runs both root and package suites. Their counts overlap. Report each run separately and identify skips. Use the [local quality gates](#local-quality-gates) before handoff.
+
 ## Native TypeScript and dependency compatibility
 
 Use Node `24.18.0` and npm `12.2.1`. `npm run verify` includes checks of the actual native compiler and compatibility API resolution, plus a native watch smoke covering initial emission, a type error, repair, file deletion and recreation. It preserves existing lint, typecheck, architectural and package-surface checks.
 
 Vitest and coverage use matching `5.0.5` versions. Fork isolation and serial file execution remain enabled. Schema error fixtures were captured from the pre-migration build and assert the complete public error, including SQL refinements. Zod 4 is imported only through `zod4`; n8n retains its Zod 3 peer. Remove that alias split only after the host supports Zod 4. Keep the local error serializer until an intentional public error-contract change.
 
-Runtime regression cases exercise number-to-words results in English and Brazilian Portuguese, fractions and negatives, CSV Unicode/quotes, asynchronous JSONata, Markdown, JSON Schema formats, and PDF loading cleanup on success and failure. Run the real browser smoke with `PLUG_TEST_REAL_PDF=1`; a default skip does not establish Chromium validation.
+Runtime regression cases exercise number-to-words results in English and Brazilian Portuguese, fractions and negatives, CSV Unicode/quotes, asynchronous JSONata, Markdown, JSON Schema formats, and PDF loading cleanup on success and failure.
+
+### Real PDF smoke
+
+Run the real browser smoke with `PLUG_TEST_REAL_PDF=1`. The default run skips this browser check.
 
 On Windows, if the Playwright-managed Chromium build is missing, point the PDF smoke test at a local browser. From the repository root in PowerShell, adjust the Chrome path if needed. These variables apply to the current shell.
 
@@ -15,6 +33,8 @@ $env:PLUG_TEST_REAL_PDF = '1'
 $env:PLUG_TOOLS_BROWSER_EXECUTABLE_PATH = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
 npm run test:root -- tests/internal/plugToolsPdfSmoke.test.ts
 ```
+
+### Package and compiler checks
 
 `npm run pack:check` checks npm's legacy and npm 12 JSON formats without relaxing tarball size gates, installs two host profiles, and exercises installed native tools in a third profile. This local package validation does not contact Plug services.
 
@@ -28,15 +48,6 @@ Windows validation passed with the native watch smoke. Linux validation in Docke
 - `npm run pack:check` — tarball validation plus smoke install
 - `npm run lint` — workspace lint via `n8n-node lint`
 - `npm run typecheck` — TypeScript strict check across workspaces
-
-## Test suite size
-
-The dependency migration recorded **749 root tests and 377 package tests** with `PLUG_TEST_REAL_PDF=1`, for **1,126 passing tests**. These are historical counts, not the current suite size or a fixed acceptance threshold. Report the counts from the actual run for the revision under review. Without that flag, the real PDF smoke is skipped; that skip does not establish browser compatibility. Run `npm test` for the full tree.
-
-- root tests (`tests/`): unit, integration, contract, and `plugSqlGuidedCommands.test.ts`
-- package tests (`packages/n8n-nodes-plug-database/tests/`): node description, execution, and snapshot files
-
-Use `npm test` to run the whole tree or `npm run test:socket` for the focused socket protocol suites (core transport/relay/consumer + trigger reconnect/backpressure, including post-hardening regressions).
 
 ## Unit coverage focus
 

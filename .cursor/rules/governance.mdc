@@ -1,32 +1,24 @@
 ---
-description: "Universal rule governance and verification workflow"
-globs: ["packages/**/*.ts", "shared/**/*.ts", "scripts/**/*.mjs", "**/*.test.ts", "**/*.spec.ts"]
+description: "Global workspace boundaries, rule precedence and verification"
+globs: []
 alwaysApply: true
 ---
 
-# Rule Governance
+# Governance
 
-- This is a universal rule file. It owns rule precedence, exception policy, architectural enforcement, and task-completion verification.
-- Organize rule files into three groups: `universal`, `stack-specific`, and `project-specific`.
-- Keep TypeScript, Node.js, n8n, or library-specific guidance out of universal files unless the point cannot be expressed generically.
-- Resolve rule conflicts in this order: `security` -> `architecture` and boundary rules -> `project_stack` -> `typescript` -> `testing` -> `coding_standards`.
-- Keep each rule file focused on one concern. Prefer pointing to the owning rule rather than restating detailed guidance in multiple files.
-- When two rules can both be satisfied, choose the stricter option instead of weakening the higher-priority rule.
-- Legacy compatibility is allowed only through narrow adapters, serializers, or migration shims.
-- Every intentional exception must be local, named, covered by tests, and documented with its reason plus a removal condition.
-- Avoid spreading one compatibility concern across multiple layers.
-- Prefer static enforcement in CI for architectural boundaries using ESLint import rules, dependency-cruiser, or equivalent tooling.
-- Work on the current git branch by default. Do not create, switch, or delete branches unless the user explicitly asks for that branch operation in the current task.
-- Apply the evidence requirements in `testing.mdc` to every review, bug fix, and improvement, regardless of task size. Follow `performance.mdc` when claiming performance gains.
-- Before declaring a correction or improvement validated, identify the affected behavior, the regression tests or existing checks that prove it, and their actual results. In the handoff, summarize commands run and material limitations; do not present unexecuted tests or review hypotheses as confirmed results.
-- Before concluding a long or multi-file task, run `npm run lint` plus the relevant automated tests, and resolve reported errors and warnings when they are caused by the current work.
-- Before concluding a refactor, run `npm run lint` plus the relevant automated tests; escalate to `npm run test` when shared contracts, core infrastructure, or cross-cutting behavior changed.
-- Run `npm run typecheck` when shared types, transport contracts, tsconfig-sensitive behavior, or broad refactors change TypeScript assumptions across files.
-- When a change affects package behavior, public node UX, runtime contracts, or releaseable package metadata, add a Changesets entry and keep package versioning aligned with SemVer.
-- If lint or tests cannot be run, or if failures remain outside the current scope, say so explicitly in the final handoff.
-- `shared` must not import from package-local `nodes` or `credentials`.
-- The canonical package may depend on `socket.io-client`, but keep Socket.IO usage behind package-local transport adapters.
-- n8n node entry files may import from shared modules and package-local helpers, but shared modules must stay reusable and independent from package-local nodes or credentials.
-- Tests may cross boundaries when necessary, but production code must keep package boundaries clean.
+- Work on the current branch. Create, switch or delete branches only on explicit request for this task. Preserve unrelated changes.
+- Edit `shared/` at the source. Package nodes consume `generated/shared` via `npm run sync-shared`. Keep generated files, builds, credentials and local captures out of commits. Use `tmp/e2e-logs/` for logs.
+- Use the task index in `AGENTS.md`. Read all rules before structural or architectural changes. Keep compatibility in narrow adapters, serializers or migration shims. Name, test and document each local exception with a reason and removal condition.
+- Resolve conflicts in order of security, architecture and boundaries, stack, TypeScript, testing, coding standards. Satisfy the stricter compatible rule.
 
-- Rule files must have YAML frontmatter delimited by `---`, with description, globs, and alwaysApply. Validate them in the default quality gate.
+## Verification
+
+- Use Node 24.18.0 and npm 12.2.1. Run `npm run verify` by default before handoff. For docs and rules, check structure, links and formatting as described in `CONTRIBUTING.md`.
+- Apply `testing.mdc` to every behavioral review, fix or improvement. Every bug fix needs an automated regression test. Follow `performance.mdc` for performance work and claims.
+- For refactors, long or multi-file changes run lint and relevant checks. Run `npm test` for shared contracts, core infrastructure or cross-cutting refactors and `npm run typecheck` for changes to shared types, transport contracts or compiler assumptions. Resolve new warnings and errors.
+- Add a SemVer changeset for package behavior, public UX, runtime contracts or releasable metadata.
+- Report the affected behavior, supporting checks, commands, actual results and skipped, blocked or failed validation. Separate hypotheses from reproduced issues. For unfinished work, pass on the index entry, changed symbols and next step instead of full logs.
+
+## Maintaining rules
+
+Keep universal, stack-specific and project-specific guidance in their owning files. Keep stack details out of universal rules where possible. Use YAML frontmatter with description, globs and alwaysApply. Scope specialized rules by task and path. Run `npm run verify:rules` after edits.

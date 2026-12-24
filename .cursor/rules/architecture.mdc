@@ -1,12 +1,12 @@
 ---
 description: "Project-specific architecture rules for the Plug Database n8n workspace"
-globs: ["packages/**/*.ts", "shared/**/*.ts", "scripts/**/*.mjs"]
-alwaysApply: true
+globs: ["packages/*/nodes/**/*.ts", "packages/*/credentials/**/*.ts", "shared/**/*.ts", ".dependency-cruiser.js"]
+alwaysApply: false
 ---
 
 # Plug Database Architecture
 
-- This is a project-specific rule file. It defines runtime flow and dependency direction for the `plug_node` workspace.
+- Production dependencies flow from package nodes and helpers to `generated/shared`. Never import package nodes or credentials from `shared`. Tests may cross this boundary. Prefer static checks in CI (`npm run verify:deps`).
 - The product is an `n8n` integration, not a standalone API server. Do not introduce `Express`, `Fastify`, HTTP controllers, route files, or server bootstraps unless the user explicitly asks for local tooling around the node.
 - The workspace has one install target:
   - `packages/n8n-nodes-plug-database`: canonical package with REST, Socket, Tools, MCP Server, AI Hub, and Plura.ai trigger support
@@ -22,7 +22,7 @@ alwaysApply: true
   - `tools`: reusable local document, image, data, and security operations
 - n8n node files must stay thin. They gather credential and parameter values, call the shared core, and translate the result into n8n items.
 - Package-local Socket.IO adapters may add transport wiring, but socket protocol decisions still belong in shared modules instead of being embedded in the node file.
-- Credentials own `user` and `password`, plus default `agentId` and `clientToken`. Explicit node parameters may override agent/client defaults through `resolvePlugExecutionContext`; keep that precedence centralized.
+- The account owns Hub login and optional agent defaults. Legacy SQL resolves node overrides through `resolvePlugExecutionContext`. Action I/O and SQL Extensions use `readAgentCredential` to select one complete pair (separate by default, account by explicit choice). Never mix sources or fall back on denial.
 - MCP Server implements an n8n capability contract, not an HTTP/stdio daemon. AI Hub only emits configuration; enforce capability restrictions in execution code.
 - Prefer guided operations first and keep advanced JSON-RPC support behind explicit parameters instead of making raw payloads the default UX.
 - Socket support on `/consumers` has two command paths:
@@ -31,5 +31,5 @@ alwaysApply: true
 - Do not fall back to relay after `agents:command` has already been emitted (double-execution risk).
 - Omit relay `fastPath` for all `sql.execute` / `sql.executeBatch` commands (agents may open streams; stream.pull needs the hub requestId from accepted).
 - Normalize transport differences inside the shared core. n8n-facing outputs should be JSON-oriented and consistent across REST and SOCKET where possible.
-- Faithful action I/O and durable SQL use dedicated single-dispatch transports, never SQL retry/session callbacks or ACK replay. Hub login and locally provisioned agent credentials have separate roles. Stable operation keys and checkpoints belong to the workflow. The Hub's current authenticated negotiation is authoritative; static discovery does not activate extensions.
+- Faithful action I/O and durable SQL use dedicated single-dispatch transports, never SQL retry/session callbacks or ACK replay. Stable operation keys and checkpoints belong to the workflow. The Hub's current authenticated negotiation is authoritative. Static discovery does not activate extensions.
 - The bounded REST bridge uses native fetch to cap streaming response bytes before JSON parsing and reject redirects; this is a local exception to the n8n HTTP helper preference, removable when that helper exposes equivalent pre-buffer limits.

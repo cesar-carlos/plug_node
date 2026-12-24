@@ -1,7 +1,7 @@
 ---
 description: "Universal testing strategy"
-globs: ["**/*.test.ts", "**/*.spec.ts"]
-alwaysApply: true
+globs: ["tests/**/*.ts", "**/*.test.ts", "**/*.spec.ts", "**/vitest.config.mts"]
+alwaysApply: false
 ---
 
 # Testing Standards
