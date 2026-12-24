@@ -32,6 +32,56 @@ With **On Error → Stop Workflow**, the denied node stops execution. It reports
 
 Continue Read I/O using `next_sequence` and `next_offsets` until the `completed` event is consumed. Page-level `terminal` and `output_complete` describe process/capture state on the agent, not whether all output has been delivered. Require `completed.output_complete === true` and no `failure`; an incomplete completion is an error, not a reason to poll forever. An empty terminal page without a previously consumed completion must fail closed. Preserve byte order and decode UTF-8 only after joining the bytes.
 
+### Report-generator workflow contract
+
+The [workflow builder](../scripts/build-report-workflow-fixes.mjs) embeds the
+[report helpers](../scripts/report-workflow-runtime.mjs) in n8n Code nodes. Call
+`buildReportWorkflowFixes(original)` on the original four-route report workflow.
+It returns a patched copy in `document` and an ordered list of `operations`. Use
+one of these outputs once. The builder rejects duplicate nodes and unexpected
+connections on the paths it replaces. Review the copy before applying it and
+keep workflow exports with credential references out of Git.
+
+Check `STATUS` even when the n8n execution is green. Handled business failures
+return `STATUS: ERROR` with the existing `REQUEST_ID`, `MESSAGE` and `FILES` keys.
+
+The page loop follows up to 100 catalog pages and preserves each agent's item
+links. A page advances the checkpoint only after its sequence and both byte
+offsets validate. Normalization checks the current execution's page history
+against the last checkpoint and requires a complete `completed` event. The
+response ID must match `REQUEST.id` exactly. Any agent failure keeps the aggregate
+status at `ERROR`, even when later agents succeed. Successful partial files remain
+in `FILES` for callers that explicitly support partial results.
+
+`TIMEOUT` is a total workflow budget in milliseconds. It prevents new action starts
+after the deadline and ends polling with a single cancellation request. An in-flight
+transport request and cancellation acknowledgment can extend wall-clock time beyond
+that budget. Check the execution state to confirm termination. No Run
+or Cancel operation is automatically replayed. Failed cancellation retains the
+execution identity and last consumed checkpoint in the per-agent error output.
+If Run has no confirmed execution ID, use the original `error.idempotency_key`
+from that output to reconcile the request before attempting another run.
+
+The 64 MiB output limit is checked on every page, before decoding and accumulating
+the next page in normalization. A received transport page can exceed the remaining
+budget by at most the configured page size (up to 256 KiB); polling then stops.
+This compatibility workflow still retains bounded pages in n8n execution history
+and assembles the report response in memory. For large-file pipelines, prefer the
+binary-storage example below and a streaming consumer instead of a JSON/base64 envelope.
+
+Diagnostics prefer the generator's response message, then bounded stderr, even on
+nonzero process exit. Raw stdout/base64 and debug payloads are not added to error
+results. Keep the two layers of base64 encoding while this runner expects a
+base64 string on stdin. Remove the inner encoding only when the runner accepts
+plain JSON on stdin.
+
+Run the [regression suite](../tests/public/reportWorkflow.test.ts) with
+`npm run test:root -- tests/public/reportWorkflow.test.ts`.
+Synthetic n8n validation on 2026-11-23 covered four agent branches, second-page
+catalog selection, UTF-8 output, partial failure and deadline cancellation. These
+tests use simulated transports and do not prove real PDF generation or remote
+cancellation on a production agent.
+
 ### Complete output with bounded binary storage
 
 Import [the complete-output example](./socket/examples/action-complete-output-workflow.json) with version 3.9.0 or later installed. It preserves preflight and uses only the account credential. Read Complete Output replaces the page loop and returns ordered binary references plus a checkpoint. Configure external binary storage first; inspect stop_reason, output_drained and output_complete before consuming the result. Persist partial binary data and its checkpoint together before resuming the same execution. This example does not automatically restart the process or persist checkpoints for you.
