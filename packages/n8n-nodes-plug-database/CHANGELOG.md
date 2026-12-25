@@ -1,5 +1,11 @@
 # n8n-nodes-plug-database
 
+## 3.9.3
+
+### Patch Changes
+
+- ba0b69b: Settle pending Socket Event Trigger retries when a workflow stops during backoff. Centralize Socket deadline cleanup and preserve self-hosted tool limits and AI tool visibility.
+
 ## 3.9.2
 
 ### Patch Changes
