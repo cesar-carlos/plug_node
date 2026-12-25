@@ -57,6 +57,7 @@ Para outro ajuste, substitua o termo e o caminho do teste. Para localizar um tre
 - **Publicar ou aguardar evento por Socket** · [plugToolsSocketEventExecution](../shared/n8n/plugToolsSocketEventExecution.ts) + [customSocketEventSession](../shared/socket/customSocketEventSession.ts) · [teste](../tests/public/plugToolsSocketEventExecution.test.ts) · [guia](./socket/custom-events.md#aguardar-um-evento)
 - **Socket Event Trigger, ativação e saída** · [PlugDatabaseSocketEventTrigger.node](../packages/n8n-nodes-plug-database/nodes/PlugDatabaseSocketEventTrigger/PlugDatabaseSocketEventTrigger.node.ts) · [teste](../tests/public/socketEventTrigger.test.ts) · [guia](./socket/socket-event-trigger.md#ativação)
 - **Reconexão do trigger** · [triggerReconnectManager](../packages/n8n-nodes-plug-database/nodes/PlugDatabaseSocketEventTrigger/triggerReconnectManager.ts) · [teste](../tests/public/triggerReconnectManager.test.ts) · [guia](./socket/socket-event-trigger.md#reconnect)
+- **Temporizadores, prazos e cancelamento de Socket** · [timers](../shared/utils/timers.ts) · [teste](../tests/internal/timers.test.ts) · [reconexão](./socket/socket-event-trigger.md#reconnect)
 - **Fila do trigger e backpressure** · [triggerBackpressureQueue](../packages/n8n-nodes-plug-database/nodes/PlugDatabaseSocketEventTrigger/triggerBackpressureQueue.ts) · [teste](../tests/internal/triggerBackpressureQueue.test.ts) · [guia](./socket/socket-event-trigger.md#backpressure)
 
 ## Tools, Plura.ai, MCP Server e AI Hub
@@ -86,4 +87,5 @@ Para outro ajuste, substitua o termo e o caminho do teste. Para localizar um tre
 - **E2E e staging** · [configuração](../tests/e2e/vitest.config.mts) · [comandos](../tests/e2e/README.md#commands) · [condições de execução](../tests/e2e/README.md#ci--staging)
 - **Desempenho de PayloadFrame** · [benchmark](../scripts/benchmark-payload-frame.mjs) · `npm run bench:payload-frame:check` · [medição](./performance-and-reliability.md#validation-of-performance-changes)
 - **Conteúdo do pacote npm** · [inventário](../scripts/package-surface.config.mjs) · [teste](../tests/public/packageSurface.test.ts) · [compatibilidade](./testing-strategy.md#release-gates-and-compatibility-evidence)
+- **Scanner público e compatibilidade self-hosted** · [workflow](../.github/workflows/scan-public.yml) · [teste do pacote instalado](../scripts/smoke-package-runtime.mjs) · [interpretação](./release-process.md#public-scanner-and-self-hosted-runtime)
 - **Changesets e publicação** · [workflow](../.github/workflows/publish.yml) · `npm run changeset:status` · [versão](./versioning-strategy.md#semver-guidance) · [release](./release-process.md#official-flow)

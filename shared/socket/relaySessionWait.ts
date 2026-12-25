@@ -1,3 +1,4 @@
+import { scheduleDeadline } from "../utils/timers";
 import { PlugTimeoutError } from "../contracts/errors";
 import {
   relayAppErrorEvent,
@@ -21,7 +22,7 @@ export const waitForRelaySingleEvent = <TPayload>(
   new Promise<TPayload>((resolve, reject) => {
     const cleanup = (): void => {
       signal?.removeEventListener("abort", handleAbort);
-      clearTimeout(timer);
+      cancelTimeout();
       transport.off(eventName, handlePayload);
       transport.off(relayAppErrorEvent, handleAppError);
       transport.off(relayConnectErrorEvent, handleConnectError);
@@ -58,7 +59,7 @@ export const waitForRelaySingleEvent = <TPayload>(
       reject(signal?.reason ?? new Error("Relay wait cancelled"));
     };
 
-    const timer = setTimeout(() => {
+    const cancelTimeout = scheduleDeadline(() => {
       cleanup();
       reject(
         new PlugTimeoutError(`Timed out while waiting for socket event ${eventName}`, {

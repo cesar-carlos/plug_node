@@ -1,3 +1,5 @@
+import { scheduleDeadline } from "../../generated/shared/utils/timers";
+import { sleepMs } from "../../generated/shared/n8n/plugTransientRetry";
 import { AgentStreamLimitCache } from "../../generated/shared/socket/agentStreamLimitCache";
 import { randomUUID } from "node:crypto";
 
@@ -24,11 +26,6 @@ const defaultCapabilityProbeTimeoutMs = 1_500;
 const capabilityTtlMs = 60_000;
 const capabilityProbeBackoffMinMs = 50;
 const capabilityProbeBackoffJitterMs = 100;
-
-const sleep = async (ms: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
 
 const nextProbeBackoffMs = (): number =>
   capabilityProbeBackoffMinMs +
@@ -172,8 +169,9 @@ export class ConsumerSocketExecutionManager {
         ),
       );
       const probeAbort = new AbortController();
-      const probeTimer = setTimeout(() => probeAbort.abort(), probeTimeoutMs);
-      probeTimer.unref();
+      const cancelProbe = scheduleDeadline(() => probeAbort.abort(), probeTimeoutMs, {
+        unref: true,
+      });
 
       const probe: Promise<boolean> = (async () => {
         this.managedTransport.acquire();
@@ -235,7 +233,7 @@ export class ConsumerSocketExecutionManager {
               );
             }
 
-            await sleep(nextProbeBackoffMs());
+            await sleepMs(nextProbeBackoffMs());
             this.capability = "unsupported";
             this.capabilityCacheKey = capabilityKey;
             this.capabilityCheckedAtMs = Date.now();
@@ -263,7 +261,7 @@ export class ConsumerSocketExecutionManager {
 
           throw error;
         } finally {
-          clearTimeout(probeTimer);
+          cancelProbe();
           this.managedTransport.release();
           if (this.probeGeneration === probeGeneration)
             this.capabilityProbeInFlight = undefined;

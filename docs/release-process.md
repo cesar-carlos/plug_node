@@ -66,6 +66,34 @@ Repository policy keeps `main` as the only permanent branch:
 - `Scan Public Package` is triggered by a `package-published` repository dispatch after npm version verification; `n8n-nodes-plug-database@*` tags remain a fallback
 - Dependabot opens weekly pull requests for GitHub Actions updates
 
+## Public scanner and self-hosted runtime
+
+`npm run scan:public` checks the published package. To inspect a local change,
+build first and run the same scanner version against
+`./packages/n8n-nodes-plug-database`. Compare source and tarball findings
+separately. Local scans skip npm provenance and the attested GitHub checkout.
+Scanner 1.9.0 expects the array format of `npm pack --dry-run --json`. If it
+reports `packResults.flatMap is not a function`, use npm 11 for that scanner
+process only. Keep the pinned workspace npm for builds and release checks.
+
+Review the reported rule before changing behavior.
+
+- The self-hosted package uses native libraries and Socket.IO. Check the
+  [dependency policy](../scripts/runtime-dependency-policy.mjs) and run
+  `npm run pack:check` to test installed nodes, credentials, retries, image and PDF support.
+- Keep [host settings](../shared/utils/plugSettings.ts) scoped to named Plug
+  options. Use n8n sleep for simple delays. [Socket timers](../shared/utils/timers.ts)
+  need synchronous callbacks, cancellation and explicit control over which
+  background checks keep Node running.
+- Keep transport errors typed until retry and dispatch decisions are complete.
+  Execution nodes convert failures for n8n at the [node boundary](../shared/n8n/nodeExecutionError.ts).
+- The separate Plug Agent credential needs an authenticated Hub and an
+  operation scope. Use Validate Run for the selected action. A standalone
+  credential test cannot establish that access.
+
+Report any scanner failure separately from self-hosted validation. Keep the
+public workflow's exit status intact.
+
 ## Optional staging smoke
 
 When the staging agent is available, choose **Actions → Staging Smoke → Run workflow** and select the branch or tag to test. This manual workflow uses the GitHub staging environment. CI and npm publication run independently of the live Hub and agent. See [Testing strategy](./testing-strategy.md) for the required credentials and probes.

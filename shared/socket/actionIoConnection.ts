@@ -1,3 +1,4 @@
+import { scheduleDeadline } from "../utils/timers";
 import { randomUUID } from "node:crypto";
 import { ActionIoError } from "../contracts/actionIo/client";
 import { isRecord } from "../utils/json";
@@ -23,7 +24,7 @@ export const openActionIoConnection = async (
   const wait = (event: string, send: () => void): Promise<unknown> =>
     new Promise((resolve, reject) => {
       const cleanup = (): void => {
-        clearTimeout(timer);
+        cancelTimeout();
         socket.off(event, received);
         socket.off("connect_error", failed);
         socket.off("disconnect", failed);
@@ -37,7 +38,7 @@ export const openActionIoConnection = async (
         cleanup();
         reject(new ActionIoError("SOCKET_SETUP_FAILED", false));
       };
-      const timer = setTimeout(failed, 10000);
+      const cancelTimeout = scheduleDeadline(failed, 10000);
       socket.on(event, received);
       socket.on("connect_error", failed);
       socket.on("disconnect", failed);

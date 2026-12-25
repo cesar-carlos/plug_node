@@ -1,6 +1,7 @@
 import type { IExecuteFunctions, INodeExecutionData } from "n8n-workflow";
 
 import { parseOptionalJsonArray, parseOptionalJsonObject } from "../utils/json";
+import { readPlugSetting } from "../utils/plugSettings";
 import {
   toCollection,
   toOptionalBoolean,
@@ -21,7 +22,7 @@ export const plugMaxParallelInputItems = 8;
 export const socketRestAgentMaxInflight = 8;
 
 const readParallelInputItemsCeiling = (): number => {
-  const envValue = process.env.PLUG_MAX_PARALLEL_INPUT_ITEMS;
+  const envValue = readPlugSetting("PLUG_MAX_PARALLEL_INPUT_ITEMS");
   if (envValue === undefined || envValue === "") {
     return plugMaxParallelInputItems;
   }

@@ -1,6 +1,5 @@
 import { getValidatedSocketPayload } from "./validatedSocketPayload";
 import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
-import { promisify } from "node:util";
 import {
   gunzip as gunzipCallback,
   gunzipSync,
@@ -26,9 +25,15 @@ const maxInflationRatio = 10;
 const asyncGzipThresholdBytes = 4 * 1024;
 const asyncGunzipThresholdBytes = 1;
 const signatureAlgorithm = "hmac-sha256";
-const gzipAsync = promisify(gzipCallback);
 // Nine isolated comparisons passed performance, memory and wire-size gates.
 const gzipOptions = { level: 3 };
+const gzipAsync = (input: Buffer): Promise<Buffer> =>
+  new Promise((resolve, reject) => {
+    gzipCallback(input, gzipOptions, (error, compressed) => {
+      if (error) reject(error);
+      else resolve(compressed);
+    });
+  });
 const allowedRootKeys = new Set([
   "schemaVersion",
   "enc",
@@ -415,7 +420,7 @@ const preparePayloadAsync = async (
   ) {
     const gzip =
       original.length >= asyncGzipThresholdBytes
-        ? await gzipAsync(original, gzipOptions)
+        ? await gzipAsync(original)
         : gzipSync(original, gzipOptions);
     if (shouldUseCompressedPayload(original.length, gzip.length, preference)) {
       return { cmp: "gzip", payload: gzip };

@@ -1,5 +1,4 @@
-import { Buffer } from "node:buffer";
-
+import { readSizeLimit } from "../utils/plugSettings";
 import {
   BinaryBitmap,
   DecodeHintType,
@@ -117,20 +116,6 @@ const toOptionalPositiveNumber = (value: unknown, label: string): number | undef
   return toPositiveNumber(value, 0, label);
 };
 
-const readPositiveIntegerEnv = (
-  env: NodeJS.ProcessEnv,
-  name: string,
-  fallback: number,
-): number => {
-  const value = env[name];
-  if (value === undefined || value.trim() === "") {
-    return fallback;
-  }
-
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
-};
-
 const toBoolean = (value: unknown, fallback: boolean): boolean =>
   typeof value === "boolean" ? value : fallback;
 
@@ -211,17 +196,17 @@ export const normalizeBarcodeOutputProperty = (value: unknown): string =>
   toOptionalString(value) ?? "data";
 
 export const resolveBarcodeRenderHardLimits = (
-  env: NodeJS.ProcessEnv = process.env,
+  env?: NodeJS.ProcessEnv,
 ): BarcodeRenderHardLimits => ({
-  maxTextSizeBytes: readPositiveIntegerEnv(
-    env,
+  maxTextSizeBytes: readSizeLimit(
     "PLUG_TOOLS_MAX_BARCODE_TEXT_SIZE_BYTES",
     defaultHardMaxBarcodeTextSizeBytes,
-  ),
-  maxOutputSizeBytes: readPositiveIntegerEnv(
     env,
+  ),
+  maxOutputSizeBytes: readSizeLimit(
     "PLUG_TOOLS_MAX_BARCODE_OUTPUT_SIZE_BYTES",
     defaultHardMaxBarcodeOutputSizeBytes,
+    env,
   ),
 });
 

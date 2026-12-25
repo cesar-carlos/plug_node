@@ -1,3 +1,4 @@
+import { startPeriodicCheck } from "../utils/timers";
 import type { PayloadFrameSigningOptions } from "../contracts/payload-frame";
 import {
   defaultConsumerIdleKeepaliveIntervalMs,
@@ -146,7 +147,7 @@ export const createConsumerIdleKeepalive = (input: {
     return { stop: () => undefined };
   }
 
-  let timer: NodeJS.Timeout | undefined = setInterval(() => {
+  const stop = startPeriodicCheck(() => {
     if (!input.transport.connected || !input.isActive()) {
       return;
     }
@@ -160,14 +161,7 @@ export const createConsumerIdleKeepalive = (input: {
     }
   }, input.intervalMs);
 
-  return {
-    stop: () => {
-      if (timer) {
-        clearInterval(timer);
-        timer = undefined;
-      }
-    },
-  };
+  return { stop };
 };
 
 export const defaultCustomSocketEventDeduplicationMaxEntries =

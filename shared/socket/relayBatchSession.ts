@@ -1,3 +1,4 @@
+import { scheduleDeadline, type CancelTimer } from "../utils/timers";
 import { registerSocketCommand } from "./socketEventDispatcher";
 import { resolveCommandTimeoutPolicy } from "./commandTimeoutPolicy";
 import { randomUUID } from "node:crypto";
@@ -415,7 +416,7 @@ export const executeRelayBatchCommand = async (
       })();
     };
 
-    const responseWaitTimers = new Set<NodeJS.Timeout>();
+    const responseCancellations = new Set<CancelTimer>();
     let rejectFailure!: (error: unknown) => void;
     const failurePromise = new Promise<never>((_, reject) => {
       rejectFailure = reject;
@@ -476,8 +477,8 @@ export const executeRelayBatchCommand = async (
                 }
 
                 pendingFastPathResponses.set(clientRequestId, { resolve, reject });
-                const timer = setTimeout(() => {
-                  responseWaitTimers.delete(timer);
+                const cancelTimeout = scheduleDeadline(() => {
+                  responseCancellations.delete(cancelTimeout);
                   if (!pendingFastPathResponses.has(clientRequestId)) {
                     return;
                   }
@@ -495,7 +496,7 @@ export const executeRelayBatchCommand = async (
                     }),
                   );
                 }, timeouts.commandTimeoutMs);
-                responseWaitTimers.add(timer);
+                responseCancellations.add(cancelTimeout);
               }),
           ),
         );
@@ -569,8 +570,8 @@ export const executeRelayBatchCommand = async (
                 resolve,
                 reject,
               });
-              const timer = setTimeout(() => {
-                responseWaitTimers.delete(timer);
+              const cancelTimeout = scheduleDeadline(() => {
+                responseCancellations.delete(cancelTimeout);
                 if (!pendingClassicResponses.has(acceptedItem.requestId)) {
                   return;
                 }
@@ -589,7 +590,7 @@ export const executeRelayBatchCommand = async (
                   }),
                 );
               }, timeouts.commandTimeoutMs);
-              responseWaitTimers.add(timer);
+              responseCancellations.add(cancelTimeout);
             }),
           );
         }
@@ -603,10 +604,10 @@ export const executeRelayBatchCommand = async (
       input.transport.off("connect_error", onConnectError);
       // Always detach the shared response listener and clear timers, even on timeout.
       input.transport.off(relayRpcResponseEvent, responseListener);
-      for (const timer of responseWaitTimers) {
-        clearTimeout(timer);
+      for (const cancelTimeout of responseCancellations) {
+        cancelTimeout();
       }
-      responseWaitTimers.clear();
+      responseCancellations.clear();
       for (const pending of pendingFastPathResponses.values())
         pending.reject(new Error("Relay batch response wait closed"));
       for (const pending of pendingClassicResponses.values())

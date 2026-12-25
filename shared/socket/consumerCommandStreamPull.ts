@@ -1,3 +1,4 @@
+import { scheduleDeadline, type CancelTimer } from "../utils/timers";
 import type {
   ConsumerCommandStreamPullResponsePayload,
   JsonObject,
@@ -123,14 +124,14 @@ export const requestConsumerStreamPull = async (
   activePulls.set(transport, keys);
   keys.add(key);
   return new Promise<number>((resolve, reject) => {
-    let timer: NodeJS.Timeout | undefined;
+    let cancelTimeout: CancelTimer | undefined;
 
     const cleanup = (): void => {
       keys.delete(key);
       options?.signal?.removeEventListener("abort", handleAbort);
-      if (timer) {
-        clearTimeout(timer);
-        timer = undefined;
+      if (cancelTimeout) {
+        cancelTimeout();
+        cancelTimeout = undefined;
       }
       transport.off(consumerSocketStreamPullResponseEvent, handlePullResponse);
       if (attachTerminalListeners) {
@@ -213,7 +214,7 @@ export const requestConsumerStreamPull = async (
     }
     options?.signal?.addEventListener("abort", handleAbort, { once: true });
 
-    timer = setTimeout(() => {
+    cancelTimeout = scheduleDeadline(() => {
       cleanup();
       settle.settleOnce(
         reject,

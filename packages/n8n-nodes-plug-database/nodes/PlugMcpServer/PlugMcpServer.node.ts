@@ -17,7 +17,6 @@ import {
 } from "../../generated/shared/n8n/mcpServerHelpers";
 import { createSocketCommandExecutor } from "../PlugDatabase/socketCommandExecutor";
 import { createRelaySocketExecutorForNode } from "../PlugDatabase/socketRelayExecutor";
-// eslint-disable-next-line @n8n/community-nodes/node-usable-as-tool -- MCP Server is an orchestration node, not a direct AI tool.
 export class PlugMcpServer implements INodeType {
   description: INodeTypeDescription = {
     ...buildMcpServerNodeDescription({
@@ -28,6 +27,8 @@ export class PlugMcpServer implements INodeType {
       description:
         "Expose governed Plug capabilities to AI agents through an MCP-style tools/list and tools/call contract.",
     }),
+    // Override any builder default. Only Plug Database is exposed as an AI tool.
+    usableAsTool: undefined,
     subtitle: '={{$parameter["operation"]}}',
     icon: {
       light: "file:plugDatabaseV2.svg",

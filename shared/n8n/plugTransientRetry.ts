@@ -1,3 +1,4 @@
+import { sleep } from "n8n-workflow";
 import type { PlugOperation } from "../contracts/api";
 import { PlugError, PlugTimeoutError, PlugValidationError } from "../contracts/errors";
 import { isRecord } from "../utils/json";
@@ -171,9 +172,7 @@ export const sleepMs = async (ms: number): Promise<void> => {
     return;
   }
 
-  await new Promise<void>((resolve) => {
-    setTimeout(resolve, ms);
-  });
+  await sleep(ms);
 };
 
 export const shouldRetryPlugOperation = (input: {

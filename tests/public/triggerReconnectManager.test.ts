@@ -40,6 +40,21 @@ describe("TriggerReconnectManager", () => {
     vi.restoreAllMocks();
   });
 
+  it("should settle a pending backoff without reconnecting after close", async () => {
+    const { manager } = createManager();
+    const connect = vi.fn().mockRejectedValue(retryableSocketError);
+    const attempt = manager.connectWithRetry(connect);
+    const rejection = expect(attempt).rejects.toBe(retryableSocketError);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.getTimerCount()).toBe(1);
+    manager.markClosed();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(manager.isConnectLoopActive()).toBe(false);
+    await rejection;
+    expect(connect).toHaveBeenCalledTimes(1);
+  });
+
   it("resets reconnect attempts after a successful connect", async () => {
     const { manager } = createManager();
     let attempts = 0;

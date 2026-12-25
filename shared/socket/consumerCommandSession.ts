@@ -1,3 +1,4 @@
+import { scheduleDeadline } from "../utils/timers";
 import { registerSocketCommand, applySocketDecodeInOrder } from "./socketEventDispatcher";
 import {
   assertResponseAgentIdentity,
@@ -111,7 +112,7 @@ const waitForConsumerConnectionReady = async (
   return new Promise((resolve, reject) => {
     const cleanup = (): void => {
       signal?.removeEventListener("abort", handleAbort);
-      clearTimeout(timer);
+      cancelTimeout();
       transport.off(consumerSocketConnectionReadyEvent, handleReady);
       transport.off(consumerSocketAppErrorEvent, handleAppError);
       transport.off(consumerSocketConnectErrorEvent, handleConnectError);
@@ -142,7 +143,7 @@ const waitForConsumerConnectionReady = async (
       reject(new PlugTimeoutError("Socket connection wait cancelled", { timeoutMs }));
     };
 
-    const timer = setTimeout(() => {
+    const cancelTimeout = scheduleDeadline(() => {
       cleanup();
       reject(
         new PlugTimeoutError("Timed out while waiting for socket connection:ready", {

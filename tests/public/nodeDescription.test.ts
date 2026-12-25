@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { PlugDatabase } from "../../packages/n8n-nodes-plug-database/nodes/PlugDatabase/PlugDatabase.node";
+import { PlugAiHub } from "../../packages/n8n-nodes-plug-database/nodes/PlugAiHub/PlugAiHub.node";
+import { PlugMcpServer } from "../../packages/n8n-nodes-plug-database/nodes/PlugMcpServer/PlugMcpServer.node";
 import { PlugDatabaseSocketEventTrigger } from "../../packages/n8n-nodes-plug-database/nodes/PlugDatabaseSocketEventTrigger/PlugDatabaseSocketEventTrigger.node";
 import { PluraAiAutomationsTrigger } from "../../packages/n8n-nodes-plug-database/nodes/PluraAiAutomationsTrigger/PluraAiAutomationsTrigger.node";
 
@@ -68,10 +70,21 @@ describe("consolidated Plug node descriptions", () => {
     expect(
       getToolExposedNodeNames([
         new PlugDatabase(),
+        new PlugAiHub(),
+        new PlugMcpServer(),
         new PlugDatabaseSocketEventTrigger(),
         new PluraAiAutomationsTrigger(),
       ]),
     ).toEqual(["plugDatabase"]);
+  });
+
+  it("should keep the governance nodes out of the n8n tool picker", () => {
+    for (const node of [new PlugAiHub(), new PlugMcpServer()]) {
+      expect(node.description.usableAsTool).toBeUndefined();
+      expect(JSON.parse(JSON.stringify(node.description))).not.toHaveProperty(
+        "usableAsTool",
+      );
+    }
   });
 
   it("keeps the consolidated Tools operation contract stable", () => {

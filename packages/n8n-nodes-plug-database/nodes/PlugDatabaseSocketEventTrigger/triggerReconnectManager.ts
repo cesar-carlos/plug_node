@@ -1,3 +1,4 @@
+import { scheduleDeadline, type CancelTimer } from "../../generated/shared/utils/timers";
 import { PlugError } from "../../generated/shared/contracts/errors";
 
 import {
@@ -22,9 +23,9 @@ export class TriggerReconnectManager {
 
   private reconnectFailureTimes: number[] = [];
 
-  private reconnectTimer: NodeJS.Timeout | undefined;
+  private cancelReconnect: CancelTimer | undefined;
 
-  private delayTimer: NodeJS.Timeout | undefined;
+  private cancelDelay: CancelTimer | undefined;
 
   private reconnecting = false;
 
@@ -60,16 +61,16 @@ export class TriggerReconnectManager {
   }
 
   clearReconnectTimer(): void {
-    if (this.reconnectTimer) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = undefined;
+    if (this.cancelReconnect) {
+      this.cancelReconnect();
+      this.cancelReconnect = undefined;
     }
   }
 
   private clearDelayTimer(): void {
-    if (this.delayTimer) {
-      clearTimeout(this.delayTimer);
-      this.delayTimer = undefined;
+    if (this.cancelDelay) {
+      this.cancelDelay();
+      this.cancelDelay = undefined;
     }
   }
 
@@ -153,8 +154,8 @@ export class TriggerReconnectManager {
     }
 
     this.clearReconnectTimer();
-    this.reconnectTimer = setTimeout(() => {
-      this.reconnectTimer = undefined;
+    this.cancelReconnect = scheduleDeadline(() => {
+      this.cancelReconnect = undefined;
       this.reconnecting = false;
       this.connectWithRetry(connect).catch((connectError: unknown) => {
         const plugError =
@@ -222,10 +223,14 @@ export class TriggerReconnectManager {
   private delay(durationMs: number): Promise<void> {
     return new Promise((resolve) => {
       this.clearDelayTimer();
-      this.delayTimer = setTimeout(() => {
-        this.delayTimer = undefined;
+      const cancelTimeout = scheduleDeadline(() => {
+        this.cancelDelay = undefined;
         resolve();
       }, durationMs);
+      this.cancelDelay = () => {
+        cancelTimeout();
+        resolve();
+      };
     });
   }
 }

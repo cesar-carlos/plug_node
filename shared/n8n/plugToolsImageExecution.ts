@@ -1,5 +1,3 @@
-import { Buffer } from "node:buffer";
-
 import type { IExecuteFunctions, INodeExecutionData } from "n8n-workflow";
 
 import {

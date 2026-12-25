@@ -1,3 +1,4 @@
+import { scheduleDeadline, type CancelTimer } from "../utils/timers";
 import { randomUUID } from "node:crypto";
 
 import { DEFAULT_API_VERSION, SOCKET_PROTOCOL_VERSION } from "../contracts/api";
@@ -130,7 +131,7 @@ export const waitForCustomSocketEvent = async (
     input.requirePayloadSignature,
   );
   let session: CustomSocketEventSession | undefined;
-  let timer: NodeJS.Timeout | undefined;
+  let cancelTimeout: CancelTimer | undefined;
   let settled = false;
 
   const settleOnce = <T>(callback: (value: T) => void, value: T): void => {
@@ -139,9 +140,9 @@ export const waitForCustomSocketEvent = async (
     }
 
     settled = true;
-    if (timer) {
-      clearTimeout(timer);
-      timer = undefined;
+    if (cancelTimeout) {
+      cancelTimeout();
+      cancelTimeout = undefined;
     }
     callback(value);
   };
@@ -173,7 +174,7 @@ export const waitForCustomSocketEvent = async (
             return;
           }
 
-          timer = setTimeout(() => {
+          cancelTimeout = scheduleDeadline(() => {
             settleOnce(
               reject,
               new PlugError("Timed out while waiting for Plug socket event.", {
@@ -193,8 +194,8 @@ export const waitForCustomSocketEvent = async (
         });
     });
   } finally {
-    if (timer) {
-      clearTimeout(timer);
+    if (cancelTimeout) {
+      cancelTimeout();
     }
     await session?.close();
   }

@@ -1,4 +1,4 @@
-import { Buffer } from "node:buffer";
+import { readPlugSetting, readSizeLimit } from "../utils/plugSettings";
 import { existsSync } from "node:fs";
 
 import type { Browser, Page, Route } from "playwright-core";
@@ -114,20 +114,6 @@ const allowedPdfMedia = new Set<PdfMedia>(["print", "screen"]);
 const toBoolean = (value: unknown, fallback: boolean): boolean =>
   typeof value === "boolean" ? value : fallback;
 
-const readPositiveIntegerEnv = (
-  env: NodeJS.ProcessEnv,
-  name: string,
-  fallback: number,
-): number => {
-  const value = env[name];
-  if (value === undefined || value.trim() === "") {
-    return fallback;
-  }
-
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
-};
-
 const toScale = (value: unknown): number => {
   const scale = toPositiveNumber(value, 1, "Scale");
   if (scale < 0.1 || scale > 2) {
@@ -140,8 +126,9 @@ const toScale = (value: unknown): number => {
 const normalizeMargin = (value: unknown): string =>
   toOptionalString(value) ?? defaultPdfMargin;
 
+const platform = process.platform;
 const commonBrowserExecutablePaths =
-  process.platform === "linux"
+  platform === "linux"
     ? [
         "/usr/bin/chromium",
         "/usr/bin/chromium-browser",
@@ -151,7 +138,7 @@ const commonBrowserExecutablePaths =
         "/usr/bin/microsoft-edge",
         "/opt/microsoft/msedge/msedge",
       ]
-    : process.platform === "darwin"
+    : platform === "darwin"
       ? [
           "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
           "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
@@ -162,10 +149,10 @@ const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 export const resolvePdfBrowserExecutablePathEnv = (
-  env: NodeJS.ProcessEnv = process.env,
+  env?: NodeJS.ProcessEnv,
 ): string | undefined =>
-  toOptionalString(env.PLUG_TOOLS_BROWSER_EXECUTABLE_PATH) ??
-  toOptionalString(env.PLUG_TOOLS_CHROME_EXECUTABLE_PATH);
+  toOptionalString(readPlugSetting("PLUG_TOOLS_BROWSER_EXECUTABLE_PATH", env)) ??
+  toOptionalString(readPlugSetting("PLUG_TOOLS_CHROME_EXECUTABLE_PATH", env));
 
 export const resolveCommonPdfBrowserExecutablePaths = (
   candidates: readonly string[] = commonBrowserExecutablePaths,
@@ -206,17 +193,17 @@ export const toPdfBrowserLaunchError = (
 };
 
 export const resolvePdfRenderHardLimits = (
-  env: NodeJS.ProcessEnv = process.env,
+  env?: NodeJS.ProcessEnv,
 ): PdfRenderHardLimits => ({
-  maxHtmlSizeBytes: readPositiveIntegerEnv(
-    env,
+  maxHtmlSizeBytes: readSizeLimit(
     "PLUG_TOOLS_MAX_HTML_SIZE_BYTES",
     defaultHardMaxHtmlSizeBytes,
-  ),
-  maxOutputSizeBytes: readPositiveIntegerEnv(
     env,
+  ),
+  maxOutputSizeBytes: readSizeLimit(
     "PLUG_TOOLS_MAX_PDF_OUTPUT_SIZE_BYTES",
     defaultHardMaxPdfOutputSizeBytes,
+    env,
   ),
 });
 

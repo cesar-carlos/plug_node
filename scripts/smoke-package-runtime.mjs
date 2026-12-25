@@ -15,11 +15,22 @@ for (const file of [...manifest.n8n.nodes, ...manifest.n8n.credentials]) {
   assert.equal(constructors.length, 1, `${file}: exported class`);
   const instance = new constructors[0]();
   assert.ok(instance.name || instance.description?.name, `${file}: n8n metadata`);
+  if (manifest.n8n.nodes.includes(file)) {
+    assert.equal(
+      instance.description.usableAsTool,
+      instance.description.name === "plugDatabase" ? true : undefined,
+      `${file}: unexpected AI tool exposure`,
+    );
+  }
 }
 assert.equal(manifest.n8n.nodes.length, 5);
 assert.equal(manifest.n8n.credentials.length, 7);
 assert.equal(manifest.dependencies.zod4, "npm:zod@4.6.7");
 assert.equal(manifest.dependencies.zod, "3.25.76");
+const { sleepMs } = require(
+  path.join(packageRoot, "dist/generated/shared/n8n/plugTransientRetry.js"),
+);
+await sleepMs(1);
 const { NodeOperationError } = require("n8n-workflow");
 const { toNodeExecutionError } = require(
   path.join(packageRoot, "dist/generated/shared/n8n/nodeExecutionError.js"),

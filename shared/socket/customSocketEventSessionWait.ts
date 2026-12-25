@@ -1,3 +1,4 @@
+import { scheduleDeadline } from "../utils/timers";
 import type { RelayConnectionReadyPayload } from "../contracts/api";
 import type { PayloadFrameSigningOptions } from "../contracts/payload-frame";
 import {
@@ -30,7 +31,7 @@ export const waitForConnectionReady = async (
 ): Promise<RelayConnectionReadyPayload> =>
   new Promise<RelayConnectionReadyPayload>((resolve, reject) => {
     const cleanup = (): void => {
-      clearTimeout(timer);
+      cancelTimeout();
       transport.off(connectionReadyEvent, handleReady);
       transport.off(appErrorEvent, handleAppError);
       transport.off(connectErrorEvent, handleConnectError);
@@ -59,7 +60,7 @@ export const waitForConnectionReady = async (
       reject(createCustomSocketDisconnectError(payload));
     };
 
-    const timer = setTimeout(() => {
+    const cancelTimeout = scheduleDeadline(() => {
       cleanup();
       reject(
         new PlugTimeoutError("Timed out while waiting for socket connection:ready", {
@@ -87,7 +88,7 @@ export const waitForControlAck = async (input: {
 }): Promise<void> =>
   new Promise<void>((resolve, reject) => {
     const cleanup = (): void => {
-      clearTimeout(timer);
+      cancelTimeout();
       input.transport.off(input.responseEvent, handleAck);
       input.transport.off(appErrorEvent, handleAppError);
       input.transport.off(connectErrorEvent, handleConnectError);
@@ -138,7 +139,7 @@ export const waitForControlAck = async (input: {
       reject(createCustomSocketDisconnectError(payload));
     };
 
-    const timer = setTimeout(() => {
+    const cancelTimeout = scheduleDeadline(() => {
       cleanup();
       reject(
         new PlugTimeoutError(`Timed out while waiting for ${input.responseEvent}`, {
@@ -167,7 +168,7 @@ export const waitForPublishedAck = async (input: {
 }): Promise<PublishCustomSocketEventResponse> =>
   new Promise<PublishCustomSocketEventResponse>((resolve, reject) => {
     const cleanup = (): void => {
-      clearTimeout(timer);
+      cancelTimeout();
       input.transport.off(publishedEvent, handleAck);
       input.transport.off(appErrorEvent, handleAppError);
       input.transport.off(connectErrorEvent, handleConnectError);
@@ -219,7 +220,7 @@ export const waitForPublishedAck = async (input: {
       reject(createCustomSocketDisconnectError(payload));
     };
 
-    const timer = setTimeout(() => {
+    const cancelTimeout = scheduleDeadline(() => {
       cleanup();
       reject(
         new PlugTimeoutError(`Timed out while waiting for ${publishedEvent}`, {

@@ -1,3 +1,4 @@
+import { scheduleDeadline, type CancelTimer } from "../utils/timers";
 import type { PayloadFrameSigningOptions } from "../contracts/payload-frame";
 import { PlugTimeoutError, PlugValidationError } from "../contracts/errors";
 import { encodePayloadFrame } from "./payloadFrameCodec";
@@ -28,7 +29,7 @@ type PendingPull = {
   readonly streamId: string;
   readonly resolve: (windowSize: number) => void;
   readonly reject: (error: unknown) => void;
-  readonly timer: NodeJS.Timeout;
+  readonly cancelTimeout: CancelTimer;
   readonly removeAbort: () => void;
 };
 
@@ -80,7 +81,7 @@ export const createRelayStreamPullSession = (
 
   const rejectPending = (error: unknown): void => {
     for (const entry of pending.values()) {
-      clearTimeout(entry.timer);
+      entry.cancelTimeout();
       entry.removeAbort();
       activeKeys.delete(pullKey(entry.conversationId, entry.requestId, entry.streamId));
       entry.reject(error);
@@ -104,7 +105,7 @@ export const createRelayStreamPullSession = (
             continue;
           }
 
-          clearTimeout(entry.timer);
+          entry.cancelTimeout();
           entry.removeAbort();
           pending.delete(key);
           activeKeys.delete(key);
@@ -138,7 +139,7 @@ export const createRelayStreamPullSession = (
         return;
       }
 
-      clearTimeout(entry.timer);
+      entry.cancelTimeout();
       entry.removeAbort();
       pending.delete(key);
       activeKeys.delete(key);
@@ -218,14 +219,14 @@ export const createRelayStreamPullSession = (
         const handleAbort = (): void => {
           const entry = pending.get(key);
           if (!entry) return;
-          clearTimeout(entry.timer);
+          entry.cancelTimeout();
           entry.removeAbort();
           pending.delete(key);
           activeKeys.delete(key);
           reject(signal?.reason ?? new Error("Stream pull cancelled"));
         };
         const removeAbort = (): void => signal?.removeEventListener("abort", handleAbort);
-        const timer = setTimeout(() => {
+        const cancelTimeout = scheduleDeadline(() => {
           removeAbort();
           pending.delete(key);
           activeKeys.delete(key);
@@ -249,7 +250,7 @@ export const createRelayStreamPullSession = (
           streamId: input.streamId,
           resolve,
           reject,
-          timer,
+          cancelTimeout,
           removeAbort,
         });
         signal?.addEventListener("abort", handleAbort, { once: true });
@@ -260,7 +261,7 @@ export const createRelayStreamPullSession = (
             frame,
           });
         } catch (error) {
-          clearTimeout(timer);
+          cancelTimeout();
           removeAbort();
           pending.delete(key);
           activeKeys.delete(key);
@@ -286,7 +287,7 @@ export const createRelayStreamPullSession = (
         transport.off(relayDisconnectEvent, handleDisconnect);
       }
       for (const entry of pending.values()) {
-        clearTimeout(entry.timer);
+        entry.cancelTimeout();
         entry.removeAbort();
         activeKeys.delete(pullKey(entry.conversationId, entry.requestId, entry.streamId));
         entry.reject(

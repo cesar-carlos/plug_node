@@ -1,3 +1,4 @@
+import { scheduleDeadline } from "../utils/timers";
 import type { IDataObject, IExecuteFunctions, INodeExecutionData } from "n8n-workflow";
 import { ActionIoError, nextActionIoOffsets } from "../contracts/actionIo/client";
 import { isRecord } from "../utils/json";
@@ -58,7 +59,7 @@ export const readAllActionIo = async (
     interrupt();
   };
   const cancelled = (): void => stop("cancelled");
-  const timer = setTimeout(() => stop("time_limit"), budget.milliseconds);
+  const cancelTimeout = scheduleDeadline(() => stop("time_limit"), budget.milliseconds);
   signal?.addEventListener("abort", cancelled, { once: true });
   const deadline = performance.now() + budget.milliseconds;
   let sequence = Number(initial.after_sequence);
@@ -175,7 +176,7 @@ export const readAllActionIo = async (
       errorCode = error instanceof ActionIoError ? error.code : "READ_OR_STORAGE_FAILED";
     }
   } finally {
-    clearTimeout(timer);
+    cancelTimeout();
     signal?.removeEventListener("abort", cancelled);
   }
   return {

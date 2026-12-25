@@ -1,3 +1,4 @@
+import { scheduleDeadline, type CancelTimer } from "../../generated/shared/utils/timers";
 import type {
   INodeType,
   INodeTypeDescription,
@@ -194,7 +195,7 @@ export class PlugDatabaseSocketEventTrigger implements INodeType {
       );
     })();
     let customEventSession: CustomSocketEventSession | undefined;
-    let manualTimer: NodeJS.Timeout | undefined;
+    let cancelManualTimeout: CancelTimer | undefined;
     let closed = false;
     // Persist dedupe across reconnects for the lifetime of this trigger activation.
     const isDuplicateEventId =
@@ -364,16 +365,16 @@ export class PlugDatabaseSocketEventTrigger implements INodeType {
       reconnectManager.markClosed();
       clearReconnectTimer();
       eventQueue.close();
-      if (manualTimer) {
-        clearTimeout(manualTimer);
-        manualTimer = undefined;
+      if (cancelManualTimeout) {
+        cancelManualTimeout();
+        cancelManualTimeout = undefined;
       }
       await customEventSession?.close();
       customEventSession = undefined;
     };
 
     if (this.getMode() === "manual" && manualListenTimeoutMs > 0) {
-      manualTimer = setTimeout(() => {
+      cancelManualTimeout = scheduleDeadline(() => {
         void closeFunction();
       }, manualListenTimeoutMs);
     }

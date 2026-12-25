@@ -1,5 +1,3 @@
-import { Buffer } from "node:buffer";
-
 import { marked } from "marked";
 import { PDFDocument } from "pdf-lib";
 

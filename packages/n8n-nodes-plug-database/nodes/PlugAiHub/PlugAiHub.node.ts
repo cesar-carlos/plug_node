@@ -17,7 +17,6 @@ const toOutputItem = (json: IDataObject, itemIndex = 0): INodeExecutionData => (
   pairedItem: { item: itemIndex },
 });
 
-// eslint-disable-next-line @n8n/community-nodes/node-usable-as-tool -- AI Hub emits prompt configuration; it is not a database tool.
 export class PlugAiHub implements INodeType {
   description: INodeTypeDescription = {
     ...buildAiHubNodeDescription({
@@ -27,6 +26,8 @@ export class PlugAiHub implements INodeType {
       description:
         "Build the governed system prompt and AI behavior configuration for Plug MCP workflows.",
     }),
+    // Override any builder default. Only Plug Database is exposed as an AI tool.
+    usableAsTool: undefined,
     subtitle: "AI Hub",
     icon: {
       light: "file:plugDatabaseV2.svg",

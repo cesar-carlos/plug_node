@@ -1,3 +1,4 @@
+import { startPeriodicCheck } from "../utils/timers";
 import { DEFAULT_REQUEST_TIMEOUT_MS } from "../contracts/api";
 import { PlugTimeoutError } from "../contracts/errors";
 
@@ -52,14 +53,6 @@ export const attachIdleCommandTimer = (
   readonly dispose: () => void;
 } => {
   let lastActivityMs = Date.now();
-  let checkTimer: NodeJS.Timeout | undefined;
-
-  const dispose = (): void => {
-    if (checkTimer) {
-      clearInterval(checkTimer);
-      checkTimer = undefined;
-    }
-  };
 
   const resetIdleTimer = (): void => {
     if (settle.isSettled()) {
@@ -69,22 +62,21 @@ export const attachIdleCommandTimer = (
     lastActivityMs = Date.now();
   };
 
-  checkTimer = setInterval(() => {
-    if (settle.isSettled()) {
-      dispose();
-      return;
-    }
+  const dispose = startPeriodicCheck(
+    () => {
+      if (settle.isSettled()) {
+        dispose();
+        return;
+      }
 
-    if (Date.now() - lastActivityMs >= timeouts.commandTimeoutMs) {
-      dispose();
-      onTimeout();
-    }
-  }, IDLE_COMMAND_TIMER_CHECK_INTERVAL_MS);
-
-  // Ensure the interval does not keep the process alive on its own.
-  if (typeof checkTimer.unref === "function") {
-    checkTimer.unref();
-  }
+      if (Date.now() - lastActivityMs >= timeouts.commandTimeoutMs) {
+        dispose();
+        onTimeout();
+      }
+    },
+    IDLE_COMMAND_TIMER_CHECK_INTERVAL_MS,
+    { unref: true },
+  );
 
   return { resetIdleTimer, dispose };
 };

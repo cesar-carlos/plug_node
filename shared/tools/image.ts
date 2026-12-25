@@ -1,5 +1,3 @@
-import { Buffer } from "node:buffer";
-
 import sharp, { type Sharp } from "sharp";
 
 import { PlugValidationError } from "../contracts/errors";

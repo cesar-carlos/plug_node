@@ -1,3 +1,4 @@
+import { scheduleDeadline, type CancelTimer } from "../utils/timers";
 import {
   ActionIoError,
   currentActionIoEncoding,
@@ -25,7 +26,7 @@ interface Pending {
   send?: () => void;
   resolve(value: unknown): void;
   reject(error: ActionIoError): void;
-  timer: ReturnType<typeof setTimeout>;
+  cancelTimeout: CancelTimer;
 }
 
 /** Uses an already authenticated socket/conversation; never connects or retries. */
@@ -41,15 +42,15 @@ export const createSocketActionIoTransport = (options: {
   const relay = options.relayConversationId !== undefined;
   const event = relay ? "relay:rpc.response" : "agents:command_response";
   let disposed = false;
-  let flushTimer: ReturnType<typeof setTimeout> | undefined;
+  let cancelFlush: CancelTimer | undefined;
   // Wait before the first emission only. Never re-emit a dispatched mutation.
   const flush = (): void => {
-    flushTimer = undefined;
+    cancelFlush = undefined;
     if (disposed || !options.socket.connected) return;
     for (const item of pending.values()) {
       if (!item.send) continue;
       if (options.socket.io.engine?.transport?.writable !== true) {
-        flushTimer = setTimeout(flush, 5);
+        cancelFlush = scheduleDeadline(flush, 5);
         return;
       }
       const send = item.send;
@@ -58,10 +59,10 @@ export const createSocketActionIoTransport = (options: {
     }
   };
   const failAll = (code: string): void => {
-    clearTimeout(flushTimer);
-    flushTimer = undefined;
+    cancelFlush?.();
+    cancelFlush = undefined;
     for (const item of pending.values()) {
-      clearTimeout(item.timer);
+      item.cancelTimeout();
       item.reject(
         new ActionIoError(code, item.send === undefined && item.mayHaveEffects),
       );
@@ -120,7 +121,7 @@ export const createSocketActionIoTransport = (options: {
             const item = pending.get(id);
             if (item && item.send === undefined) {
               pending.delete(id);
-              clearTimeout(item.timer);
+              item.cancelTimeout();
               const error = isRecord(body.error) ? body.error : undefined;
               const details = actionIoErrorDetails(error?.details ?? error?.data);
               item.reject(
@@ -167,7 +168,7 @@ export const createSocketActionIoTransport = (options: {
       const item = pending.get(response.id);
       if (!item || item.send !== undefined) return;
       pending.delete(response.id);
-      clearTimeout(item.timer);
+      item.cancelTimeout();
       item.resolve(response);
     } catch {
       failAll("INVALID_SOCKET_FRAME");
@@ -185,7 +186,7 @@ export const createSocketActionIoTransport = (options: {
     const item = pending.get(body.clientRequestId);
     if (!item || item.send !== undefined) return;
     pending.delete(body.clientRequestId);
-    clearTimeout(item.timer);
+    item.cancelTimeout();
     const details = actionIoErrorDetails(body.error.details);
     item.reject(
       new ActionIoError(
@@ -235,19 +236,25 @@ export const createSocketActionIoTransport = (options: {
         }
       : { agentId: options.agentId, timeoutMs: 30000, command };
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
+      const cancelTimeout = scheduleDeadline(() => {
         const dispatched = pending.get(command.id)?.send === undefined;
         pending.delete(command.id);
         reject(new ActionIoError("SOCKET_TIMEOUT", dispatched && mayHaveEffects));
       }, 30000);
-      pending.set(command.id, { resolve, reject, timer, waitingRead, mayHaveEffects });
+      pending.set(command.id, {
+        resolve,
+        reject,
+        cancelTimeout,
+        waitingRead,
+        mayHaveEffects,
+      });
       const item = pending.get(command.id)!;
       const deadline = performance.now() + 30000;
       item.send = () => {
         try {
           const remaining = Math.ceil(deadline - performance.now());
           if (remaining <= 0) {
-            clearTimeout(timer);
+            cancelTimeout();
             pending.delete(command.id);
             item.reject(new ActionIoError("SOCKET_TIMEOUT", false));
             return;
@@ -259,11 +266,11 @@ export const createSocketActionIoTransport = (options: {
           );
         } catch {
           pending.delete(command.id);
-          clearTimeout(timer);
+          cancelTimeout();
           item.reject(new ActionIoError("SOCKET_SEND_UNKNOWN", mayHaveEffects));
         }
       };
-      if (flushTimer === undefined) flush();
+      if (cancelFlush === undefined) flush();
     });
   };
   return Object.assign(transport, {
