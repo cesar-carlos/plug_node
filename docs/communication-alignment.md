@@ -138,6 +138,18 @@ Tests read the working files in sibling checkouts when present. A local edit in 
 
 `PLUG_AGENT_ROOT` defaults to `../plug_agente` and `PLUG_SERVER_ROOT` to `../plug_server`. Set `REQUIRE_PLUG_AGENT_CONTRACT=1` or `REQUIRE_PLUG_SERVER_CONTRACT=1` to require the corresponding files. SQL snapshots compare parsed JSON, so a change in schema structure can fail parity even if the tested plans still validate. The separate Ajv/Zod cases exercise plan boundaries. Runtime checks also enforce row, binding and byte limits.
 
+The agent reuses [`definitions.plan`](../tests/fixtures/sql-contracts/rpc.params.sql-operation-execute.schema.json)
+for protected batches. The shared plan allows `protectedOperation: 1`, but
+`sql.operation.execute` rejects that field. Validate direct calls against the
+root schema. The [node validator](../shared/contracts/sqlOperation/params.ts)
+enforces the same restriction.
+
+For agents such as `dc1b8e19` that publish the plan inline, the parity test
+reconstructs the earlier schema from the local plan without the batch marker.
+It compares the entire document in both formats. All other SQL snapshots still
+require an exact match after JSON parsing. Remove the inline comparison once
+support for agents using that format ends.
+
 ## I/O continuity and queued commands
 
 Each read page starts at the sequence after the requested cursor and advances one event at a time. A missing sequence invalidates the response before the client advances its checkpoint. A socket call waiting for write capacity retains its validated input. If its monotonic deadline expires before emission, it returns SOCKET_TIMEOUT with a known unsent outcome. Timeout after emission still requires reconciliation.
@@ -186,18 +198,29 @@ with one explicit `null` argument as required by the historical Dart ACK callbac
 Both agent versions completed registration, the error checks and orderly shutdown
 with that Hub fix.
 
+Use isolated agent checkouts and a Hub checkout with its dependencies installed.
+Resolve each agent's dependencies with its matching Flutter SDK before running
+the matrix. The runner uses `flutter test --no-pub`. The 21 cases also passed
+with Hub `3d437b8`, Flutter 3.50.3 for the current agent and Flutter 3.47.5 for
+v1.8.6. The historical dependency constraints conflict with Flutter 3.50.3's
+test dependencies.
+
 From the workspace root, run `npm run build`, then execute these commands
-sequentially on Windows with the matching Hub checkout and dependencies, current
-Flutter agent, prepared historical source tree, and the Flutter SDK's `dart.exe`:
+sequentially on Windows to avoid cache and SQLite contention.
 
 ```text
-node scripts/verify-native-availability.mjs <current-agent-root> <hub-root> <dart.exe>
-node scripts/verify-native-availability.mjs <current-agent-root> <hub-root> <dart.exe> --historical-root <v1.8.6-root>
+node scripts/verify-native-availability.mjs <current-agent-root> <hub-root> <current-sdk-dart.exe>
+node scripts/verify-native-availability.mjs <current-agent-root> <hub-root> <historical-sdk-dart.exe> --historical-root <v1.8.6-root>
 ```
 
-The Hub supplies `tool/homologation/agent_1_8_6_availability_test.dart`.
-Run Flutter tests sequentially to avoid cache and SQLite contention. The runner
-uses disposable identities, a Hub in memory and private temporary manifests.
+The [runner](../scripts/verify-native-availability.mjs) copies the
+[v1.8.6 test](../tests/fixtures/homologation/agent_1_8_6_availability_test.dart)
+from this repository for historical runs. The fixture preserves the source from
+`plug_server` commit `0415001`. Both modes use the current agent's I/O harness
+and the Hub's in-memory test server. Append `--prepare-only` to inspect the
+generated files without starting the Hub or Flutter.
+
+The runner uses disposable identities, a Hub in memory and private temporary manifests.
 Safe per-call reports are written under `tmp/native-node-availability/` and
 `tmp/native-node-availability-historical/` as `availability-report.json`.
 This matrix exercises the packaged client and transports directly. SQL transactions on a live database are outside its scope.

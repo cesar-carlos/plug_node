@@ -1,4 +1,11 @@
-import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from "node:fs";
+import {
+  copyFileSync,
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  existsSync,
+  readdirSync,
+} from "node:fs";
 import { resolve, join, dirname, basename } from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -23,10 +30,11 @@ const replace = (source, from, to) => {
   return source.replace(from, to);
 };
 const fixtureRoot = join(agent, "tool/homologation");
+const workspace = resolve(import.meta.dirname, "..");
 if (historical) {
-  writeFileSync(
+  copyFileSync(
+    join(workspace, "tests/fixtures/homologation/agent_1_8_6_availability_test.dart"),
     join(scratch, "historical_test.dart"),
-    read(join(server, "tool/homologation/agent_1_8_6_availability_test.dart")),
   );
 }
 let controller = read(join(fixtureRoot, "action_io_hub_smoke.mjs"));
@@ -52,7 +60,7 @@ controller = replace(
 controller = replace(
   controller,
   "NODE_ENV: 'test',",
-  `PLUG_NODE_HISTORICAL: '${Boolean(historical)}', PLUG_NODE_BUILT: ${JSON.stringify(resolve("packages/n8n-nodes-plug-database/dist/generated/shared"))}, NODE_ENV: 'test',`,
+  `PLUG_NODE_HISTORICAL: '${Boolean(historical)}', PLUG_NODE_BUILT: ${JSON.stringify(join(workspace, "packages/n8n-nodes-plug-database/dist/generated/shared"))}, NODE_ENV: 'test',`,
 );
 controller = replace(
   controller,
@@ -97,7 +105,7 @@ hub = replace(
 writeFileSync(join(scratch, "action_io_hub_fixture.cts"), hub);
 writeFileSync(
   join(scratch, "action_io_reference_fixture.cts"),
-  read(resolve("scripts/availability-native-client.cts")),
+  read(join(import.meta.dirname, "availability-native-client.cts")),
 );
 
 // Copy the native test and helper; all relative imports resolve to the original
