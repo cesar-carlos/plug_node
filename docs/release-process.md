@@ -12,7 +12,9 @@ The official publish path is GitHub Actions.
 6. The `Release` workflow creates or updates the version PR.
 7. Merge the version PR to publish packages to npm.
 8. The `Release` workflow publishes packages, verifies the npm version, creates the package tag, and deletes the stale `changeset-release/main` branch.
-9. The `Release` workflow dispatches `Scan Public Package` only when it detects a newly published npm version. The scan can also run manually or from a package tag fallback.
+9. The `Release` workflow dispatches `Scan Public Package` when npm's `gitHead` matches the checked-out release commit, including a retry after registry propagation. The scan can also run manually or from a package tag fallback.
+
+After Changesets reports success, the workflow checks `latest` up to 31 times at ten-second intervals. If publication is still pending, confirm the version and `gitHead` on npm before retrying the failed job. Only the matching commit pushes the package tag without force. Later maintenance commits leave the existing tag alone.
 
 ## Version PR validation
 

@@ -159,6 +159,9 @@ jobs:
       - name: Verify npm published version
         id: verify_npm
         if: steps.release_mode.outputs.mode == 'publish'
+        timeout-minutes: 10
+        env:
+          VERSION_BEFORE: ${{ steps.release_mode.outputs.npm_version_before }}
         shell: bash
         run: |
           set -euo pipefail
@@ -166,13 +169,29 @@ jobs:
           expected_version="${{ steps.release_mode.outputs.local_version }}"
           actual_version=""
 
-          for attempt in {1..12}; do
-            actual_version="$(npm view n8n-nodes-plug-database version 2>/dev/null || true)"
+          # npm can acknowledge publication minutes before latest becomes visible.
+          for attempt in {1..31}; do
+            actual_version="$(npm view n8n-nodes-plug-database version --prefer-online --fetch-retries=0 --fetch-timeout=10000 || true)"
             if [ "${actual_version}" = "${expected_version}" ]; then
               echo "Verified n8n-nodes-plug-database@${actual_version} on npm."
+              package="n8n-nodes-plug-database@${actual_version}"
+              published_sha="$(npm view "$package" gitHead --prefer-online)"
+              if [ -z "$published_sha" ]; then
+                echo "::error::Missing gitHead for $package."
+                exit 1
+              fi
+              # Changesets may only create a local tag. Never tag a later maintenance commit.
+              if [ "$published_sha" = "$(git rev-parse HEAD)" ]; then
+                git push origin "HEAD:refs/tags/$package"
+                echo "published_head=true" >> "$GITHUB_OUTPUT"
+              elif [ "$VERSION_BEFORE" != "$actual_version" ]; then
+                echo "::error::Unexpected gitHead for newly published $package."
+                exit 1
+              fi
               exit 0
             fi
 
+            if [ "$attempt" = 31 ]; then break; fi
             echo "Attempt ${attempt}: npm has '${actual_version:-not found}', expected '${expected_version}'. Waiting..."
             sleep 10
           done
@@ -211,7 +230,7 @@ jobs:
           fi
 
       - name: Trigger public package scan
-        if: steps.release_mode.outputs.mode == 'publish' && steps.release_mode.outputs.npm_version_before != steps.release_mode.outputs.local_version
+        if: steps.verify_npm.outputs.published_head == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PACKAGE_VERSION: ${{ steps.release_mode.outputs.local_version }}
