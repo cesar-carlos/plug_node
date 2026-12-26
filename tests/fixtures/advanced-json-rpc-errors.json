@@ -112,7 +112,7 @@
         "columns": [
           {
             "name": "id",
-            "type": "int"
+            "type": "i32"
           }
         ],
         "rows": [[1, 2]]

@@ -4,9 +4,27 @@ import { expectedStructureSchema } from "../contracts/sqlOperation/schema";
 
 const nonEmptyString = z.string().trim().min(1);
 // Keep integer failures continuable so SQL option refinements still run.
-const integerNumber = z.number().refine(Number.isInteger, {
-  message: "Expected integer, received float",
-});
+const integerNumber = z
+  .number()
+  .refine(Number.isInteger, {
+    message: "Expected integer, received float",
+  })
+  .max(Number.MAX_SAFE_INTEGER);
+// The Hub caps legacy requests before the agent applies negotiated limits.
+export const legacySqlHubLimits = {
+  timeoutMs: 300_000,
+  maxRows: 1_000_000,
+  pageSize: 50_000,
+  batchCommands: 32,
+} as const;
+
+export const legacySqlOptionNumbers = {
+  timeout_ms: integerNumber.positive().max(legacySqlHubLimits.timeoutMs),
+  max_rows: integerNumber.positive().max(legacySqlHubLimits.maxRows),
+  page: integerNumber.positive(),
+  page_size: integerNumber.positive().max(legacySqlHubLimits.pageSize),
+  max_parallel_read_only_batch_items: integerNumber.positive(),
+};
 const jsonObjectSchema = z.record(z.string(), z.unknown());
 const rpcMetaSchema = jsonObjectSchema;
 
@@ -27,10 +45,10 @@ export const clientTokenCarrierParamsSchema = z.object(clientTokenCarrierFields)
 
 const sqlExecuteOptionsSchema = z
   .object({
-    timeout_ms: z.number().positive().optional(),
-    max_rows: z.number().positive().optional(),
-    page: integerNumber.positive().optional(),
-    page_size: integerNumber.positive().optional(),
+    timeout_ms: legacySqlOptionNumbers.timeout_ms.optional(),
+    max_rows: legacySqlOptionNumbers.max_rows.optional(),
+    page: legacySqlOptionNumbers.page.optional(),
+    page_size: legacySqlOptionNumbers.page_size.optional(),
     cursor: nonEmptyString.optional(),
     execution_mode: z.enum(["managed", "preserve"]).optional(),
     preserve_sql: z.boolean().optional(),
@@ -115,26 +133,30 @@ export const sqlExecuteParamsSchema = z
     validateSqlExecuteOptions(params.options, ctx, ["options"]);
   });
 
-const sqlExecuteBatchCommandItemSchema = z
+export const sqlExecuteBatchCommandItemSchema = z
   .object({
     sql: nonEmptyString,
     params: jsonObjectSchema.optional(),
-    execution_order: integerNumber.optional(),
+    execution_order: integerNumber.nonnegative().optional(),
   })
   .strict();
 
 const sqlExecuteBatchOptionsSchema = z
   .object({
-    timeout_ms: z.number().positive().optional(),
-    max_rows: z.number().positive().optional(),
+    timeout_ms: legacySqlOptionNumbers.timeout_ms.optional(),
+    max_rows: legacySqlOptionNumbers.max_rows.optional(),
     transaction: z.boolean().optional(),
-    max_parallel_read_only_batch_items: z.number().int().positive().optional(),
+    max_parallel_read_only_batch_items:
+      legacySqlOptionNumbers.max_parallel_read_only_batch_items.optional(),
   })
   .strict();
 
 export const sqlExecuteBatchParamsSchema = z
   .object({
-    commands: z.array(sqlExecuteBatchCommandItemSchema).min(1),
+    commands: z
+      .array(sqlExecuteBatchCommandItemSchema)
+      .min(1)
+      .max(legacySqlHubLimits.batchCommands),
     ...clientTokenCarrierFields,
     idempotency_key: nonEmptyString.optional(),
     database: nonEmptyString.optional(),
@@ -142,18 +164,20 @@ export const sqlExecuteBatchParamsSchema = z
   })
   .strict();
 
-const sqlBulkInsertColumnSchema = z
+export const sqlBulkInsertColumnSchema = z
   .object({
     name: nonEmptyString,
-    type: nonEmptyString,
+    type: z.enum(["i32", "i64", "text", "decimal", "binary", "timestamp"], {
+      error: "Expected i32, i64, text, decimal, binary, or timestamp",
+    }),
     nullable: z.boolean().optional(),
-    max_len: z.number().finite().optional(),
+    max_len: integerNumber.nonnegative().optional(),
   })
   .strict();
 
 const sqlBulkInsertOptionsSchema = z
   .object({
-    timeout_ms: z.number().positive().optional(),
+    timeout_ms: legacySqlOptionNumbers.timeout_ms.optional(),
   })
   .strict();
 

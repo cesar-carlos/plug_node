@@ -120,6 +120,10 @@ HTTP `429` responses keep the user-facing message `Plug rate limited this reques
 
 ## SQL validation behavior
 
+Guided SQL and advanced JSON-RPC validate legacy commands before REST or Socket dispatch. The Hub caps `timeout_ms` at 300,000 for `sql.execute`, `sql.executeBatch` and `sql.bulkInsert`. It also caps `max_rows` at 1,000,000 for queries and batches, `page_size` at 50,000 for queries, and batches at 32 commands including coalesced items. These Hub limits apply even when the agent schema accepts larger numbers. Negotiated limits may be lower.
+
+Send positive integers for these options and pair `page` with `page_size`. Guided zero defaults for row limits, pagination and batch parallelism omit those options. Explicit zero in JSON-RPC is invalid for those fields. Batch `execution_order` and bulk column `max_len` accept non-negative integers, including zero. Bulk column types are `i32`, `i64`, `text`, `decimal`, `binary` and `timestamp`. Use the wire type that matches the column, for example `i32` for a 32-bit integer.
+
 Observed SQL validation failures include:
 
 - malformed statements

@@ -58,7 +58,7 @@ export const buildPlugSqlGuidedOperationFields = (): INodeProperties[] => [
       rows: 10,
     },
     description:
-      "JSON array of batch SQL items. Replace template markers; each item can include sql, params, and execution_order.",
+      "JSON array of up to 32 commands per request. Each command requires sql and may include params and a non-negative integer execution_order.",
     displayOptions: {
       show: {
         operation: [plugSqlExecuteBatchOperation],
@@ -91,7 +91,7 @@ export const buildPlugSqlGuidedOperationFields = (): INodeProperties[] => [
       rows: 6,
     },
     description:
-      "JSON array of column definitions (name, type, optional nullable, max_len).",
+      "Each column requires name and type (i32, i64, text, decimal, binary, timestamp). Optional fields are nullable and a non-negative integer max_len.",
     displayOptions: {
       show: {
         operation: [plugSqlBulkInsertOperation],

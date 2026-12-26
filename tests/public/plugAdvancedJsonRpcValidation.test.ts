@@ -102,7 +102,7 @@ describe("plugAdvancedJsonRpcValidation", () => {
       method: "sql.bulkInsert",
       params: {
         table: "dbo.Items",
-        columns: [{ name: "id", type: "int" }],
+        columns: [{ name: "id", type: "i32" }],
         rows: [[1]],
       },
     });
@@ -117,8 +117,8 @@ describe("plugAdvancedJsonRpcValidation", () => {
         params: {
           table: "dbo.Items",
           columns: [
-            { name: "id", type: "int" },
-            { name: "name", type: "nvarchar" },
+            { name: "id", type: "i32" },
+            { name: "name", type: "text" },
           ],
           rows: [[1]],
         },

@@ -4,18 +4,15 @@ import type {
   BuiltCommandRequest,
   PlugCredentialDefaults,
   PlugResolvedExecutionContext,
-  SqlExecuteBatchCommandItem,
 } from "../contracts/api";
 import { PlugValidationError } from "../contracts/errors";
 import { parseOptionalJsonArray } from "../utils/json";
+import { legacySqlHubLimits } from "./plugAdvancedJsonRpcMethodSchemas";
 import type { PlugClientNodeExecutionConfig } from "./plugClientExecutionTypes";
 import { toCollection, toOptionalBoolean } from "./plugExecutionParameters";
-import {
-  buildGuidedBatchCommand,
-  mapGuidedBatchCommandItems,
-} from "./plugSqlGuidedCommands";
+import { buildGuidedBatchCommand } from "./plugSqlGuidedCommands";
 
-export const MAX_COALESCED_BATCH_COMMANDS = 32;
+export const MAX_COALESCED_BATCH_COMMANDS = legacySqlHubLimits.batchCommands;
 
 const stableSerialize = (value: unknown): string => JSON.stringify(value ?? {});
 
@@ -74,10 +71,7 @@ export const buildCoalescedBatchRequest = (input: {
       ? referenceOptions
       : stableSerialize(toCollection(input.context, "batchOptions", itemIndex));
 
-  const mergedCommands: SqlExecuteBatchCommandItem[] = [];
-  const batchOptions = toCollection(input.context, "batchOptions", 0);
-  const requireWhereForUpdateDelete =
-    toOptionalBoolean(batchOptions.requireWhereForUpdateDelete) ?? true;
+  const mergedCommands: unknown[] = [];
   const executionContext = input.resolveExecutionContext(
     input.context,
     0,
@@ -138,9 +132,7 @@ export const buildCoalescedBatchRequest = (input: {
         `Coalesced batch exceeds ${MAX_COALESCED_BATCH_COMMANDS} commands. Split the workflow or disable Coalesce Input Items.`,
       );
     }
-    mergedCommands.push(
-      ...mapGuidedBatchCommandItems(commands, requireWhereForUpdateDelete),
-    );
+    mergedCommands.push(...commands);
   }
 
   const builtRequest = buildGuidedBatchCommand(

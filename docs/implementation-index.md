@@ -25,6 +25,7 @@ Para outro ajuste, substitua o termo e o caminho do teste. Para localizar um tre
 
 - **SQL guiado, parâmetros e WHERE** · [plugSqlGuidedCommands](../shared/n8n/plugSqlGuidedCommands.ts) · [teste](../tests/public/plugSqlGuidedCommands.test.ts) · [guia](./ux-decisions.md#guided-sql-ux)
 - **SQL avançado, JSON-RPC e validação** · [plugAdvancedJsonRpcValidation](../shared/n8n/plugAdvancedJsonRpcValidation.ts) · [teste](../tests/public/plugAdvancedJsonRpcValidation.test.ts) · [guia](./error-and-authorization-contracts.md#sql-validation-behavior)
+- **Limites do Hub e tipos de sql.execute, sql.executeBatch e sql.bulkInsert** · [esquemas](../shared/n8n/plugAdvancedJsonRpcMethodSchemas.ts) · [modos guiado e avançado](../tests/public/legacySqlValidation.test.ts) · [guia](./error-and-authorization-contracts.md#sql-validation-behavior)
 - **Execução SQL e sobrescrita de credenciais** · [plugSqlNodeExecution](../shared/n8n/plugSqlNodeExecution.ts) + [plugCommandRequestBuilder](../shared/n8n/plugCommandRequestBuilder.ts) · [teste](../tests/public/nodeExecution.test.ts) · [guia](./ux-decisions.md#credential-model)
 - **Execute Batch, coalescência de itens** · [plugBatchCoalesce](../shared/n8n/plugBatchCoalesce.ts) · [teste](../tests/public/plugBatchCoalesce.test.ts) · [guia](./workflow-examples.md#execute-batch-with-coalesced-input-items)
 - **Linhas vazias, Aggregated JSON e metadados** · [nodeOutput](../shared/output/nodeOutput.ts) · [teste](../tests/public/output.test.ts) · [guia](./error-and-authorization-contracts.md#empty-sql-result-sets)

@@ -11,6 +11,12 @@ import type {
 import { PlugValidationError } from "../contracts/errors";
 import { isRecord, parseOptionalJsonArray, parseOptionalJsonObject } from "../utils/json";
 import { stripSqlCommentsAndStrings } from "../utils/sqlText";
+import {
+  legacySqlHubLimits,
+  legacySqlOptionNumbers,
+  sqlExecuteBatchCommandItemSchema,
+  sqlBulkInsertColumnSchema,
+} from "./plugAdvancedJsonRpcMethodSchemas";
 import { applyCommandDefaults } from "./plugCommandDefaults";
 import {
   toCollection,
@@ -22,6 +28,20 @@ import {
   assertBulkInsertWithinHubLimits,
   resolveAutoMaxParallelReadOnlyBatchItems,
 } from "./plugSqlPerformanceHints";
+
+const readSqlNumber = (
+  field: keyof typeof legacySqlOptionNumbers,
+  value: unknown,
+): number | undefined => {
+  if (value === undefined) return undefined;
+  // Guided row, pagination and parallelism controls default to zero (omit).
+  if (value === 0 && field !== "timeout_ms") return undefined;
+  const parsed = legacySqlOptionNumbers[field].safeParse(value);
+  if (!parsed.success) {
+    throw new PlugValidationError(`${field}: ${parsed.error.issues[0].message}`);
+  }
+  return parsed.data;
+};
 
 const sqlTemplateMarkers = [
   "{{substitua_pela_tabela}}",
@@ -173,22 +193,17 @@ export const parseBulkInsertColumns = (value: unknown): SqlBulkInsertColumn[] =>
       throw new PlugValidationError(`Column at index ${index} must be an object`);
     }
 
-    const name = typeof column.name === "string" ? column.name.trim() : "";
-    const type = typeof column.type === "string" ? column.type.trim() : "";
-    if (name === "" || type === "") {
+    const parsed = sqlBulkInsertColumnSchema.safeParse({
+      ...column,
+      type: typeof column.type === "string" ? column.type.trim() : column.type,
+    });
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
       throw new PlugValidationError(
-        `Column at index ${index} must include non-empty name and type`,
+        `Column at index ${index} ${issue.path.join(".")}: ${issue.message}`,
       );
     }
-
-    return {
-      name,
-      type,
-      ...(typeof column.nullable === "boolean" ? { nullable: column.nullable } : {}),
-      ...(typeof column.max_len === "number" && Number.isFinite(column.max_len)
-        ? { max_len: column.max_len }
-        : {}),
-    };
+    return parsed.data;
   });
 };
 
@@ -228,16 +243,16 @@ export const buildGuidedSqlCommand = (
   ) as string;
   const options = toCollection(context, "sqlOptions", itemIndex);
   const params = parseOptionalJsonObject(namedParamsJson, "Named Params JSON");
-  const timeoutMs = toOptionalPositiveNumber(options.timeoutMs);
-  const maxRows = toOptionalPositiveNumber(options.maxRows);
+  const timeoutMs = readSqlNumber("timeout_ms", options.timeoutMs);
+  const maxRows = readSqlNumber("max_rows", options.maxRows);
   const executionMode =
     options.executionMode === "managed" || options.executionMode === "preserve"
       ? options.executionMode
       : undefined;
   const multiResult = toOptionalBoolean(options.multiResult);
   const preferDbStreaming = toOptionalBoolean(options.preferDbStreaming);
-  const page = toOptionalPositiveNumber(options.page);
-  const pageSize = toOptionalPositiveNumber(options.pageSize);
+  const page = readSqlNumber("page", options.page);
+  const pageSize = readSqlNumber("page_size", options.pageSize);
   const cursor = toOptionalString(options.cursor);
   const database = toOptionalString(options.database);
   const idempotencyKey = toOptionalString(options.idempotencyKey);
@@ -314,7 +329,7 @@ export const buildGuidedSqlCommand = (
   };
 };
 
-export const mapGuidedBatchCommandItems = (
+const mapGuidedBatchCommandItems = (
   commands: unknown[],
   requireWhereForUpdateDelete: boolean,
 ): SqlExecuteBatchCommandItem[] =>
@@ -326,58 +341,54 @@ export const mapGuidedBatchCommandItems = (
       throw new PlugValidationError(`Batch command at index ${index} must include sql`);
     }
 
-    const params = isRecord(item.params) ? item.params : undefined;
-    validateGuidedSql(item.sql, params, {
+    const parsed = sqlExecuteBatchCommandItemSchema.safeParse(item);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      throw new PlugValidationError(
+        `Batch command at index ${index} ${issue.path.join(".")}: ${issue.message}`,
+      );
+    }
+    validateGuidedSql(item.sql, parsed.data.params, {
       fieldLabel: `Batch command at index ${index}`,
       requireWhereForUpdateDelete,
     });
 
-    return {
-      sql: item.sql,
-      ...(params ? { params } : {}),
-      ...(typeof item.execution_order === "number"
-        ? { execution_order: item.execution_order }
-        : {}),
-    } as SqlExecuteBatchCommandItem;
+    return { ...parsed.data, sql: item.sql };
   });
 
 export const buildGuidedBatchCommand = (
   context: IExecuteFunctions,
   itemIndex: number,
   executionContext: PlugResolvedExecutionContext,
-  commandsOverride?: SqlExecuteBatchCommandItem[],
+  commandsOverride?: unknown[],
 ): BuiltCommandRequest => {
   const options = toCollection(context, "batchOptions", itemIndex);
   const requireWhereForUpdateDelete =
     toOptionalBoolean(options.requireWhereForUpdateDelete) ?? true;
 
-  const batchItems =
+  const commands =
     commandsOverride ??
-    (() => {
-      const batchCommandsJson = context.getNodeParameter(
-        "batchCommandsJson",
-        itemIndex,
-      ) as string;
-      const commands = parseOptionalJsonArray(batchCommandsJson, "Batch Commands JSON");
-      if (!commands || commands.length === 0) {
-        throw new PlugValidationError(
-          "Batch Commands JSON must contain at least one command",
-        );
-      }
-
-      return mapGuidedBatchCommandItems(commands, requireWhereForUpdateDelete);
-    })();
-
-  if (batchItems.length === 0) {
+    parseOptionalJsonArray(
+      context.getNodeParameter("batchCommandsJson", itemIndex) as string,
+      "Batch Commands JSON",
+    );
+  if (!commands || commands.length === 0) {
     throw new PlugValidationError(
       "Batch Commands JSON must contain at least one command",
     );
   }
 
-  const timeoutMs = toOptionalPositiveNumber(options.timeoutMs);
-  const maxRows = toOptionalPositiveNumber(options.maxRows);
+  if (commands.length > legacySqlHubLimits.batchCommands) {
+    throw new PlugValidationError(
+      `Batch Commands JSON cannot exceed ${legacySqlHubLimits.batchCommands} commands`,
+    );
+  }
+  const batchItems = mapGuidedBatchCommandItems(commands, requireWhereForUpdateDelete);
+  const timeoutMs = readSqlNumber("timeout_ms", options.timeoutMs);
+  const maxRows = readSqlNumber("max_rows", options.maxRows);
   const transaction = toOptionalBoolean(options.transaction);
-  const maxParallelReadOnlyBatchItems = toOptionalPositiveNumber(
+  const maxParallelReadOnlyBatchItems = readSqlNumber(
+    "max_parallel_read_only_batch_items",
     options.maxParallelReadOnlyBatchItems,
   );
   const maxParallelExplicit = "maxParallelReadOnlyBatchItems" in options;
@@ -451,7 +462,7 @@ export const buildGuidedBulkInsertCommand = (
   const columns = parseBulkInsertColumns(parsedColumns);
   const rows = parseBulkInsertRows(parsedRows, columns.length);
   assertBulkInsertWithinHubLimits(table.trim(), columns, rows);
-  const timeoutMs = toOptionalPositiveNumber(options.timeoutMs);
+  const timeoutMs = readSqlNumber("timeout_ms", options.timeoutMs);
   const database = toOptionalString(options.database);
   const idempotencyKey = toOptionalString(options.idempotencyKey);
   const apiVersion = toOptionalString(options.apiVersion) ?? DEFAULT_API_VERSION;
