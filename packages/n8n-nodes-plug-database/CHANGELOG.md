@@ -1,5 +1,11 @@
 # n8n-nodes-plug-database
 
+## 3.9.4
+
+### Patch Changes
+
+- 7885145: Classify Socket probe, command and reconnect outcomes before applying fallback or retry policy. Keep the original transport errors and clear failed relay conversations for both single and batch requests.
+
 ## 3.9.3
 
 ### Patch Changes
