@@ -4,6 +4,26 @@ import { PlugValidationError } from "../contracts/errors";
 
 export type ImageOutputFormat = "png" | "jpeg" | "webp";
 
+export const readImageDimensions = async (
+  buffer: Buffer,
+): Promise<{ width: number; height: number }> => {
+  const { width, height } = await sharp(buffer).metadata();
+  return { width, height };
+};
+
+export const readGrayscalePixels = async (
+  buffer: Buffer,
+  rotation: number,
+  threshold?: number,
+): Promise<{ data: Buffer; width: number; height: number }> => {
+  const pipeline = sharp(buffer).rotate(rotation).greyscale();
+  if (threshold !== undefined) {
+    pipeline.threshold(threshold);
+  }
+  const { data, info } = await pipeline.raw().toBuffer({ resolveWithObject: true });
+  return { data, width: info.width, height: info.height };
+};
+
 export interface ImageTransformResult {
   readonly buffer: Buffer;
   readonly mimeType: string;
@@ -136,7 +156,7 @@ export const addImageWatermark = async (
     readonly quality?: unknown;
   },
 ): Promise<ImageTransformResult> => {
-  const metadata = await sharp(buffer).metadata();
+  const metadata = await readImageDimensions(buffer);
   const width = metadata.width ?? 800;
   const height = metadata.height ?? 600;
   const text =

@@ -6,7 +6,6 @@ import {
   MultiFormatReader,
   RGBLuminanceSource,
 } from "@zxing/library";
-import sharp from "sharp";
 
 import { PlugValidationError } from "../contracts/errors";
 import {
@@ -15,6 +14,7 @@ import {
 } from "../n8n/plugExecutionParameters";
 import { isRecord } from "../utils/json";
 import { toOptionalString } from "../utils/strings";
+import { readGrayscalePixels, readImageDimensions } from "./image";
 
 export type BarcodeOutputFormat = "png" | "svg";
 export type BarcodeType =
@@ -380,18 +380,17 @@ const readBarcodeAttempt = async (
   rotation: number,
   threshold: boolean,
 ): Promise<ReadBarcodeResult> => {
-  let pipeline = sharp(buffer).rotate(rotation).greyscale();
-  if (threshold) {
-    pipeline = pipeline.threshold(128);
-  }
-
-  const { data, info } = await pipeline.raw().toBuffer({ resolveWithObject: true });
-  const decoded = decodeBarcodeBitmap(data, info.width, info.height);
+  const { data, width, height } = await readGrayscalePixels(
+    buffer,
+    rotation,
+    threshold ? 128 : undefined,
+  );
+  const decoded = decodeBarcodeBitmap(data, width, height);
 
   return {
     ...decoded,
-    width: info.width,
-    height: info.height,
+    width,
+    height,
     attempt: `${rotation}deg${threshold ? "-threshold" : ""}`,
   };
 };
@@ -415,7 +414,7 @@ export const readBarcode = async (buffer: Buffer): Promise<ReadBarcodeResult> =>
   }
 
   try {
-    const metadata = await sharp(buffer).metadata();
+    const metadata = await readImageDimensions(buffer);
     throw new PlugValidationError("Failed to read barcode or QR code", {
       technicalMessage: errors.join("; "),
       details: {

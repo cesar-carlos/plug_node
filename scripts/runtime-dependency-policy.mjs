@@ -5,7 +5,6 @@ export const allowedRuntimeDependencies = new Set([
   "@zxing/library",
   "ajv",
   "ajv-formats",
-  "jose",
   "jsonata",
   "marked",
   "papaparse",

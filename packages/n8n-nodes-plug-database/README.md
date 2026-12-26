@@ -63,6 +63,10 @@ Choose **Resource**, then **Operation**. For **Tools**, select **Tool Category**
 - **Plug Specific** — `Build Socket Event Payload`, `Validate Client Token`, `Validate Agent Context`, `Build SQL Request`, `Parse SQL Rows`, `Generate Access Request Summary`
 - **Socket** — `Publish Socket Event`, `Wait for Socket Event`
 
+`JWT Decode` displays the header and claims of a compact JWT without verifying
+its signature or expiration. Treat the output as untrusted data and keep it
+out of authorization decisions.
+
 ## Remote actions and durable SQL
 
 Choose **REST**, **Socket** or **Relay** explicitly for **Agent Action I/O** and **SQL Extensions**. Disable **Retry On Fail**. These operations never switch transports or replay a command automatically.

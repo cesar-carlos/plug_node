@@ -27,6 +27,13 @@ assert.equal(manifest.n8n.nodes.length, 5);
 assert.equal(manifest.n8n.credentials.length, 7);
 assert.equal(manifest.dependencies.zod4, "npm:zod@4.6.7");
 assert.equal(manifest.dependencies.zod, "3.25.76");
+assert.equal(manifest.dependencies.jose, undefined);
+const { decodeJwtUnsafe } = require(
+  path.join(packageRoot, "dist/generated/shared/tools/security.js"),
+);
+const payload = { label: "São Paulo" };
+const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
+assert.deepEqual(decodeJwtUnsafe(`e30.${encoded}.`), { header: {}, payload });
 const { sleepMs } = require(
   path.join(packageRoot, "dist/generated/shared/n8n/plugTransientRetry.js"),
 );

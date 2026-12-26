@@ -11,6 +11,7 @@ describe("self-hosted dependency policy", () => {
   });
   it("should reject unreviewed runtime libraries", () => {
     expect(() => validateRuntimeDependencies({ express: "5.0.0" })).toThrow("Unreviewed");
+    expect(() => validateRuntimeDependencies({ jose: "6.2.14" })).toThrow("Unreviewed");
   });
   it.each([
     "latest",

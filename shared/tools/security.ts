@@ -7,9 +7,8 @@ import {
   randomBytes,
 } from "node:crypto";
 
-import { decodeJwt, decodeProtectedHeader } from "jose";
-
 import { PlugValidationError } from "../contracts/errors";
+import { isRecord } from "../utils/json";
 
 type DigestEncoding = "base64" | "base64url" | "hex";
 
@@ -84,14 +83,58 @@ export const base64DecodeToBuffer = (value: unknown): Buffer => {
 export const base64DecodeToText = (value: unknown): string =>
   base64DecodeToBuffer(value).toString("utf8");
 
+const jwtTextDecoder = new TextDecoder("utf-8", { fatal: true });
+
+const invalidClaims = (message: string): Error =>
+  Object.assign(new Error(message), { name: "JWTInvalid", code: "ERR_JWT_INVALID" });
+
+const decodeJwtPart = (encoded: string): Record<string, unknown> => {
+  // Buffer.from alone silently skips invalid base64url characters.
+  let bytes: Buffer;
+  try {
+    if (encoded.includes("+") || encoded.includes("/")) {
+      throw new TypeError();
+    }
+    const base64 = encoded.replace(/-/gu, "+").replace(/_/gu, "/");
+    bytes = Buffer.from(atob(base64), "latin1");
+  } catch {
+    throw invalidClaims("Failed to base64url decode the payload");
+  }
+
+  let value: unknown;
+  try {
+    value = JSON.parse(jwtTextDecoder.decode(bytes));
+  } catch {
+    throw invalidClaims("Failed to parse the decoded payload as JSON");
+  }
+  if (!isRecord(value)) {
+    throw invalidClaims("Invalid JWT Claims Set");
+  }
+  return value;
+};
+
+// Display only. Neither the header nor claims are authenticated.
 export const decodeJwtUnsafe = (
   token: unknown,
 ): { header: unknown; payload: unknown } => {
-  const jwt = textOrThrow(token, "JWT");
-  return {
-    header: decodeProtectedHeader(jwt),
-    payload: decodeJwt(jwt),
-  };
+  const parts = textOrThrow(token, "JWT").split(".");
+  const invalidHeader = "Invalid Token or Protected Header formatting";
+  if (parts.length !== 3 && parts.length !== 5) {
+    throw new TypeError(invalidHeader);
+  }
+  let header: Record<string, unknown>;
+  try {
+    header = decodeJwtPart(parts[0]);
+  } catch {
+    throw new TypeError(invalidHeader);
+  }
+  if (parts.length === 5) {
+    throw invalidClaims("Only JWTs using Compact JWS serialization can be decoded");
+  }
+  if (!parts[1]) {
+    throw invalidClaims("JWTs must contain a payload");
+  }
+  return { header, payload: decodeJwtPart(parts[1]) };
 };
 
 const deriveKey = (passphrase: string, salt: Buffer, iterations: number): Buffer =>

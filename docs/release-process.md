@@ -82,7 +82,12 @@ Review the reported rule before changing behavior.
 
 - The self-hosted package uses native libraries and Socket.IO. Check the
   [dependency policy](../scripts/runtime-dependency-policy.mjs) and run
-  `npm run pack:check` to test installed nodes, credentials, retries, image and PDF support.
+  `npm run pack:check` to test installed nodes, credentials, retries, JWT decoding, image and PDF support.
+- [Image tools](../shared/tools/image.ts) own the native Sharp pipeline for
+  image operations and barcode preprocessing. Check [QR decoding and rotation](../tests/internal/plugToolsBarcode.test.ts)
+  when changing that pipeline. [JWT Decode](../shared/tools/security.ts)
+  uses native decoding for display only. Its [tests](../tests/public/securityTools.test.ts)
+  cover malformed input and the errors workflows receive.
 - Keep [host settings](../shared/utils/plugSettings.ts) scoped to named Plug
   options. Use n8n sleep for simple delays. [Socket timers](../shared/utils/timers.ts)
   need synchronous callbacks, cancellation and explicit control over which
