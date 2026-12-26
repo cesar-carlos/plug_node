@@ -1,5 +1,12 @@
 # n8n-nodes-plug-database
 
+## 3.9.3
+
+### Patch Changes
+
+- 2cdde94: Validate legacy SQL options, batch sizes and ordering, and bulk column definitions before REST or Socket dispatch in guided and advanced modes. Preserve valid zero defaults and report invalid fields instead of silently dropping them.
+- ba0b69b: Settle pending Socket Event Trigger retries when a workflow stops during backoff. Centralize Socket deadline cleanup and preserve self-hosted tool limits and AI tool visibility.
+
 ## 3.9.2
 
 ### Patch Changes
