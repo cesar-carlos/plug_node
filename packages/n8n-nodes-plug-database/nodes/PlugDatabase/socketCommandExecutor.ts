@@ -18,6 +18,7 @@ import {
   buildConsumerSocketCapabilityProbeCommand,
   executeConsumerCommand,
   type ConsumerSocketTransport,
+  type ExecuteConsumerCommandInput,
 } from "../../generated/shared/socket/consumerCommandSession";
 import { deriveSocketNamespaceUrl } from "../../generated/shared/utils/url";
 import { createManagedSocketIoTransport } from "./managedSocketIoTransport";
@@ -26,6 +27,39 @@ const defaultCapabilityProbeTimeoutMs = 1_500;
 const capabilityTtlMs = 60_000;
 const capabilityProbeBackoffMinMs = 50;
 const capabilityProbeBackoffJitterMs = 100;
+
+type ConsumerAttempt =
+  | {
+      readonly status: "completed";
+      readonly result: Awaited<ReturnType<PlugSocketExecutor>>;
+    }
+  | { readonly status: "timeout"; readonly error: PlugTimeoutError }
+  | { readonly status: "rejected"; readonly error: PlugError }
+  | { readonly status: "unconfirmed"; readonly error: unknown };
+
+// A server rejection confirms support. A failed connection gives no such evidence.
+const attemptConsumerCommand = async (
+  input: ExecuteConsumerCommandInput,
+): Promise<ConsumerAttempt> => {
+  try {
+    return { status: "completed", result: await executeConsumerCommand(input) };
+  } catch (error: unknown) {
+    if (error instanceof PlugTimeoutError) return { status: "timeout", error };
+    if (
+      error instanceof PlugError &&
+      error.code !== "SOCKET_CONNECT_ERROR" &&
+      error.code !== "SOCKET_DISCONNECTED"
+    ) {
+      return { status: "rejected", error };
+    }
+    return { status: "unconfirmed", error };
+  }
+};
+
+const batchTimeoutError = (): PlugValidationError =>
+  new PlugValidationError(
+    "Execute Batch over Socket requires a Plug server that returns correlated agents:command responses. Use REST or upgrade the server.",
+  );
 
 const nextProbeBackoffMs = (): number =>
   capabilityProbeBackoffMinMs +
@@ -176,7 +210,7 @@ export class ConsumerSocketExecutionManager {
       const probe: Promise<boolean> = (async () => {
         this.managedTransport.acquire();
         try {
-          const probeResult = await executeConsumerCommand({
+          const attempt = await attemptConsumerCommand({
             transport,
             session: input.session,
             agentId: input.agentId,
@@ -196,70 +230,62 @@ export class ConsumerSocketExecutionManager {
 
           if (
             generation === this.cacheGeneration &&
-            probeResult.channel === "socket" &&
-            !probeResult.notification
+            (attempt.status === "completed" || attempt.status === "rejected")
           ) {
-            this.agentStreamLimits.remember(
-              input.agentId,
-              probeResult.agentId,
-              probeResult.rawResponsePayload,
-            );
-          }
-
-          if (generation === this.cacheGeneration) {
+            if (
+              attempt.status === "completed" &&
+              attempt.result.channel === "socket" &&
+              !attempt.result.notification
+            ) {
+              this.agentStreamLimits.remember(
+                input.agentId,
+                attempt.result.agentId,
+                attempt.result.rawResponsePayload,
+              );
+            }
             this.capability = "supported";
             this.capabilityCacheKey = capabilityKey;
             this.capabilityCheckedAtMs = Date.now();
           }
-          plugLogger.info("transport.socket.capability_probe.supported", {
-            socketMode: "agentsCommand",
-            agentId: input.agentId,
-            durationMs: Date.now() - probeStartedAt,
-          });
-          return true;
-        } catch (error: unknown) {
-          if (generation !== this.cacheGeneration) throw error;
-          if (error instanceof PlugTimeoutError) {
-            if (Array.isArray(input.command)) {
-              this.managedTransport.markStale();
-              this.managedTransport.dispose();
-              plugLogger.warn("transport.socket.capability_probe.batch_timeout", {
-                socketMode: "agentsCommand",
-                agentId: input.agentId,
-                durationMs: Date.now() - probeStartedAt,
-              });
-              throw new PlugValidationError(
-                "Execute Batch over Socket requires a Plug server that returns correlated agents:command responses. Use REST or upgrade the server.",
-              );
-            }
 
+          if (attempt.status === "completed") {
+            plugLogger.info("transport.socket.capability_probe.supported", {
+              socketMode: "agentsCommand",
+              agentId: input.agentId,
+              durationMs: Date.now() - probeStartedAt,
+            });
+            return true;
+          }
+
+          if (attempt.status !== "timeout" || generation !== this.cacheGeneration) {
+            throw attempt.error;
+          }
+
+          const batch = Array.isArray(input.command);
+          if (!batch) {
             await sleepMs(nextProbeBackoffMs());
             this.capability = "unsupported";
             this.capabilityCacheKey = capabilityKey;
             this.capabilityCheckedAtMs = Date.now();
-            this.managedTransport.markStale();
-            // Deferred when other commands still hold the transport (parallel items).
-            this.managedTransport.dispose();
-            plugLogger.warn("transport.socket.capability_probe.fallback", {
+          }
+          this.managedTransport.markStale();
+          // Deferred when other commands still hold the transport (parallel items).
+          this.managedTransport.dispose();
+          if (batch) {
+            plugLogger.warn("transport.socket.capability_probe.batch_timeout", {
               socketMode: "agentsCommand",
               agentId: input.agentId,
               durationMs: Date.now() - probeStartedAt,
-              fallbackReason: "probe_timeout",
             });
-            return false;
+            throw batchTimeoutError();
           }
-
-          if (
-            error instanceof PlugError &&
-            error.code !== "SOCKET_CONNECT_ERROR" &&
-            error.code !== "SOCKET_DISCONNECTED"
-          ) {
-            this.capability = "supported";
-            this.capabilityCacheKey = capabilityKey;
-            this.capabilityCheckedAtMs = Date.now();
-          }
-
-          throw error;
+          plugLogger.warn("transport.socket.capability_probe.fallback", {
+            socketMode: "agentsCommand",
+            agentId: input.agentId,
+            durationMs: Date.now() - probeStartedAt,
+            fallbackReason: "probe_timeout",
+          });
+          return false;
         } finally {
           cancelProbe();
           this.managedTransport.release();
@@ -324,7 +350,7 @@ export class ConsumerSocketExecutionManager {
 
     this.managedTransport.acquire();
     try {
-      const result = await executeConsumerCommand({
+      const attempt = await attemptConsumerCommand({
         transport,
         session: input.session,
         agentId: input.agentId,
@@ -338,7 +364,23 @@ export class ConsumerSocketExecutionManager {
         requestServerTimings: input.requestServerTimings,
         ...this.agentStreamLimits.get(input.agentId),
       });
+      if (attempt.status !== "completed") {
+        this.managedTransport.markStale();
+        plugLogger.warn("transport.socket.manager.failed", {
+          socketMode: "agentsCommand",
+          agentId: input.agentId,
+          durationMs: Date.now() - executionStartedAt,
+          code: attempt.error instanceof PlugError ? attempt.error.code : undefined,
+        });
+        // Never replay on relay after dispatch. The hub may still complete the request.
+        if (attempt.status === "timeout" && Array.isArray(input.command)) {
+          throw batchTimeoutError();
+        }
+        throw attempt.error;
+      }
+
       this.assertOpen();
+      const { result } = attempt;
       if (
         generation === this.cacheGeneration &&
         result.channel === "socket" &&
@@ -356,24 +398,6 @@ export class ConsumerSocketExecutionManager {
         durationMs: Date.now() - executionStartedAt,
       });
       return result;
-    } catch (error: unknown) {
-      this.managedTransport.markStale();
-      plugLogger.warn("transport.socket.manager.failed", {
-        socketMode: "agentsCommand",
-        agentId: input.agentId,
-        durationMs: Date.now() - executionStartedAt,
-        code: error instanceof PlugError ? error.code : undefined,
-      });
-
-      // Do not fall back to relay after agents:command was already emitted: the hub may
-      // still complete the original request, and a second dispatch risks double-execution.
-      if (error instanceof PlugTimeoutError && Array.isArray(input.command)) {
-        throw new PlugValidationError(
-          "Execute Batch over Socket requires a Plug server that returns correlated agents:command responses. Use REST or upgrade the server.",
-        );
-      }
-
-      throw error;
     } finally {
       this.managedTransport.release();
     }

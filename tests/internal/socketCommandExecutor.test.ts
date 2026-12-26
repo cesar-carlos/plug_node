@@ -5,6 +5,12 @@ import type {
   RelayConnectionReadyPayload,
 } from "../../packages/n8n-nodes-plug-database/generated/shared/contracts/api";
 import { encodePayloadFrame } from "../../packages/n8n-nodes-plug-database/generated/shared/socket/payloadFrameCodec";
+import * as consumer from "../../packages/n8n-nodes-plug-database/generated/shared/socket/consumerCommandSession";
+import {
+  PlugError,
+  PlugTimeoutError,
+} from "../../packages/n8n-nodes-plug-database/generated/shared/contracts/errors";
+import { createSocketCommandExecutor } from "../../packages/n8n-nodes-plug-database/nodes/PlugDatabase/socketCommandExecutor";
 
 const createdSockets: MockSocket[] = [];
 let suppressProbeResponse = false;
@@ -160,6 +166,82 @@ const session: PlugSession = {
 };
 
 describe("ConsumerSocketExecutionManager", () => {
+  it.each(["SOCKET_CONNECT_ERROR", "SOCKET_DISCONNECTED", "ACCOUNT_BLOCKED"])(
+    "should preserve a %s probe error and only cache evidence of a responding server",
+    async (code) => {
+      const failure = new PlugError("Probe failed", {
+        code,
+        authRelated: code === "ACCOUNT_BLOCKED",
+      });
+      const wire = vi
+        .spyOn(consumer, "executeConsumerCommand")
+        .mockRejectedValueOnce(failure);
+      const fallback = vi.fn();
+      const executor = createSocketCommandExecutor(fallback);
+      const input = {
+        session,
+        agentId: "agent-1",
+        responseMode: "aggregatedJson" as const,
+        command: {
+          jsonrpc: "2.0" as const,
+          method: "rpc.discover" as const,
+          id: "discovery",
+          params: {},
+        },
+      };
+      try {
+        await expect(executor.execute(input)).rejects.toBe(failure);
+        await executor.execute(input);
+        expect(probeEmitCount).toBe(code === "ACCOUNT_BLOCKED" ? 0 : 1);
+        expect(fallback).not.toHaveBeenCalled();
+      } finally {
+        wire.mockRestore();
+        executor.close();
+      }
+    },
+  );
+
+  it("should preserve a dispatched SQL failure and forbid relay replay", async () => {
+    const fallback = vi.fn();
+    const executor = createSocketCommandExecutor(fallback);
+    const command = {
+      jsonrpc: "2.0" as const,
+      method: "sql.execute" as const,
+      id: "statement",
+      params: { sql: "SELECT 1" },
+    };
+    const input = {
+      session,
+      agentId: "agent-1",
+      responseMode: "aggregatedJson" as const,
+      command,
+    };
+    const wire = vi.spyOn(consumer, "executeConsumerCommand");
+    try {
+      await executor.execute(input);
+      const failure = new PlugError("Disconnected", {
+        code: "SOCKET_DISCONNECTED",
+        retryable: true,
+        details: { commandDispatched: true },
+      });
+      wire.mockRejectedValueOnce(failure);
+      await expect(executor.execute(input)).rejects.toBe(failure);
+      await executor.execute(input);
+      expect(probeEmitCount).toBe(2);
+      wire.mockRejectedValueOnce(new PlugTimeoutError("Timeout"));
+      await expect(
+        executor.execute({ ...input, command: [command] }),
+      ).rejects.toMatchObject({
+        code: "PLUG_VALIDATION_ERROR",
+        message: expect.stringContaining("correlated agents:command"),
+      });
+      expect(fallback).not.toHaveBeenCalled();
+    } finally {
+      wire.mockRestore();
+      executor.close();
+    }
+  });
+
   it("should close an active probe and prevent subsequent command dispatch", async () => {
     const { ConsumerSocketExecutionManager } =
       await import("../../packages/n8n-nodes-plug-database/nodes/PlugDatabase/socketCommandExecutor");

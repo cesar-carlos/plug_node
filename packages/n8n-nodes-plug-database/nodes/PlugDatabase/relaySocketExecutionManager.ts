@@ -203,77 +203,56 @@ export class RelaySocketExecutionManager {
       ...this.agentStreamLimits.get(input.agentId),
     };
 
+    const request = {
+      transport,
+      session: input.session,
+      agentId: input.agentId,
+      timeoutMs: input.timeoutMs,
+      payloadFrameCompression: input.payloadFrameCompression,
+      payloadFrameSigning: input.payloadFrameSigning,
+      responseMode: input.responseMode,
+      bufferLimits: input.bufferLimits,
+      streamPullWindowSize: input.streamPullWindowSize,
+      agentRecommendedStreamPullWindowSize:
+        agentSession.agentRecommendedStreamPullWindowSize,
+      agentMaxStreamPullWindowSize: agentSession.agentMaxStreamPullWindowSize,
+      fastPath: input.fastPath,
+      requestServerTimings: input.requestServerTimings,
+      managedTransport: true,
+      reusedConversationId: agentSession.conversationId,
+      skipConversationEnd: true,
+    };
+
+    let completed = false;
     this.managedTransport.acquire();
     try {
+      let result: SocketTransportResult;
       if (Array.isArray(input.command)) {
-        const batchResults = await executeRelayBatchCommand({
-          transport,
-          session: input.session,
-          agentId: input.agentId,
+        const batch = await executeRelayBatchCommand({
+          ...request,
           commands: input.command,
-          timeoutMs: input.timeoutMs,
-          payloadFrameCompression: input.payloadFrameCompression,
-          payloadFrameSigning: input.payloadFrameSigning,
-          responseMode: input.responseMode,
-          bufferLimits: input.bufferLimits,
-          streamPullWindowSize: input.streamPullWindowSize,
-          agentRecommendedStreamPullWindowSize:
-            agentSession.agentRecommendedStreamPullWindowSize,
-          agentMaxStreamPullWindowSize: agentSession.agentMaxStreamPullWindowSize,
-          fastPath: input.fastPath,
-          requestServerTimings: input.requestServerTimings,
-          managedTransport: true,
-          reusedConversationId: agentSession.conversationId,
-          skipConversationEnd: true,
         });
-
         this.assertOpen();
-        const merged = mergeRelayBatchTransportResult(batchResults, input.agentId);
-        if (generation === this.cacheGeneration) {
-          this.rememberConversation(input.agentId, merged.conversationId);
-          this.rememberStreamPullHints(input.agentId, merged.rawResponsePayload);
-        }
-        return merged;
+        result = mergeRelayBatchTransportResult(batch, input.agentId);
+      } else {
+        result = assertSocketTransportResult(
+          await executeRelayCommand({ ...request, command: input.command }),
+        );
+        this.assertOpen();
       }
 
-      const result = assertSocketTransportResult(
-        await executeRelayCommand({
-          transport,
-          session: input.session,
-          agentId: input.agentId,
-          command: input.command,
-          timeoutMs: input.timeoutMs,
-          payloadFrameCompression: input.payloadFrameCompression,
-          payloadFrameSigning: input.payloadFrameSigning,
-          responseMode: input.responseMode,
-          bufferLimits: input.bufferLimits,
-          streamPullWindowSize: input.streamPullWindowSize,
-          agentRecommendedStreamPullWindowSize:
-            agentSession.agentRecommendedStreamPullWindowSize,
-          agentMaxStreamPullWindowSize: agentSession.agentMaxStreamPullWindowSize,
-          fastPath: input.fastPath,
-          requestServerTimings: input.requestServerTimings,
-          managedTransport: true,
-          reusedConversationId: agentSession.conversationId,
-          skipConversationEnd: true,
-        }),
-      );
-
-      this.assertOpen();
       if (generation === this.cacheGeneration) {
         this.rememberConversation(input.agentId, result.conversationId);
         this.rememberStreamPullHints(input.agentId, result.rawResponsePayload);
       }
-
+      completed = true;
       return result;
-    } catch (error: unknown) {
-      // executeRelayCommand / batch already ends the conversation on failure when
-      // skipConversationEnd is set. Clear local reuse state and mark transport stale
-      // without a second conversation.end.
-      this.agentSessions.delete(input.agentId);
-      this.managedTransport.markStale();
-      throw error;
     } finally {
+      // Failed relay calls already end the conversation. Only discard local reuse state.
+      if (!completed) {
+        this.agentSessions.delete(input.agentId);
+        this.managedTransport.markStale();
+      }
       this.managedTransport.release();
     }
   }

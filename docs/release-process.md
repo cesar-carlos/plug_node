@@ -87,8 +87,11 @@ Review the reported rule before changing behavior.
   options. Use n8n sleep for simple delays. [Socket timers](../shared/utils/timers.ts)
   need synchronous callbacks, cancellation and explicit control over which
   background checks keep Node running.
-- Keep transport errors typed until retry and dispatch decisions are complete.
-  Execution nodes convert failures for n8n at the [node boundary](../shared/n8n/nodeExecutionError.ts).
+- Keep `require-node-api-error` enabled for every file under `nodes/`. Socket
+  adapters distinguish timeouts, connection failures and server rejections.
+  Only the capability probe can choose relay fallback. Keep the original error
+  until retry and dispatch decisions are complete. Execution nodes convert
+  failures for n8n at the [node boundary](../shared/n8n/nodeExecutionError.ts).
 - The separate Plug Agent credential needs an authenticated Hub and an
   operation scope. Use Validate Run for the selected action. A standalone
   credential test cannot establish that access.

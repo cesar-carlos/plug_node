@@ -36,6 +36,16 @@ describe("self-hosted dependency policy", () => {
       `${cwd}/generated/shared/auth/session.ts`,
     );
     expect(node.rules["@n8n/community-nodes/require-node-api-error"][0]).toBe(2);
+    for (const path of [
+      "PlugDatabase/socketCommandExecutor.ts",
+      "PlugDatabase/relaySocketExecutionManager.ts",
+      "PlugDatabaseSocketEventTrigger/triggerReconnectManager.ts",
+    ]) {
+      const adapter = await eslint.calculateConfigForFile(`${cwd}/nodes/${path}`);
+      expect(adapter.rules["@n8n/community-nodes/require-node-api-error"][0], path).toBe(
+        2,
+      );
+    }
     expect(helper.rules["@n8n/community-nodes/require-node-api-error"][0]).toBe(0);
     expect(helper.rules["@n8n/community-nodes/no-hardcoded-secrets"][0]).toBe(2);
     const agentCredential = await eslint.calculateConfigForFile(

@@ -345,39 +345,52 @@ describe("RelaySocketExecutionManager", () => {
     expect(firstTransport.disconnect).toHaveBeenCalled();
   });
 
-  it("marks the manager stale after executeRelayCommand fails", async () => {
-    executeRelayCommandMock.mockRejectedValueOnce(new Error("relay failed"));
-    const { createRelaySocketCommandExecutor } =
-      await import("../../packages/n8n-nodes-plug-database/nodes/PlugDatabase/relaySocketExecutionManager");
+  it.each([false, true])(
+    "should preserve the failure and discard the conversation after a relay error (batch=%s)",
+    async (batch) => {
+      const failure = new Error("relay failed");
+      const { createRelaySocketCommandExecutor } =
+        await import("../../packages/n8n-nodes-plug-database/nodes/PlugDatabase/relaySocketExecutionManager");
 
-    const executor = createRelaySocketCommandExecutor();
-    const input = {
-      session: {
-        credentials: {
-          baseUrl: "https://plug-server.example.com/api/v1",
-          user: "u",
-          password: "p",
+      const executor = createRelaySocketCommandExecutor();
+      const input = {
+        session: {
+          credentials: {
+            baseUrl: "https://plug-server.example.com/api/v1",
+            user: "u",
+            password: "p",
+          },
+          accessToken: "token-a",
+          loginResponse: {},
         },
-        accessToken: "token-a",
-        loginResponse: {},
-      },
-      agentId: "agent-1",
-      command: {
-        jsonrpc: "2.0",
-        id: 1,
-        method: "sql.execute",
-        params: { sql: "SELECT TOP 1 * FROM Cliente" },
-      },
-      responseMode: "aggregatedJson" as const,
-    };
+        agentId: "agent-1",
+        command: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "sql.execute",
+          params: { sql: "SELECT TOP 1 * FROM Cliente" },
+        },
+        responseMode: "aggregatedJson" as const,
+      };
 
-    await expect(executor.execute(input)).rejects.toThrow("relay failed");
-    createSocketIoTransportMock.mockClear();
-    executeRelayCommandMock.mockResolvedValue(relaySuccess);
-    await executor.execute(input);
+      await executor.execute(input);
+      const dispatch = batch ? executeRelayBatchCommandMock : executeRelayCommandMock;
+      dispatch.mockRejectedValueOnce(failure);
+      await expect(
+        executor.execute(batch ? { ...input, command: [input.command] } : input),
+      ).rejects.toBe(failure);
+      expect(dispatch.mock.calls.at(-1)?.[0].reusedConversationId).toBe("conversation-1");
+      createSocketIoTransportMock.mockClear();
+      executeRelayCommandMock.mockResolvedValue(relaySuccess);
+      await executor.execute(input);
 
-    expect(createSocketIoTransportMock).toHaveBeenCalledTimes(1);
-  });
+      expect(createSocketIoTransportMock).toHaveBeenCalledTimes(1);
+      expect(
+        executeRelayCommandMock.mock.calls.at(-1)?.[0].reusedConversationId,
+      ).toBeUndefined();
+      executor.close();
+    },
+  );
 
   it("marks the manager stale when terminal socket events fire", async () => {
     let disconnectHandler: (() => void) | undefined;

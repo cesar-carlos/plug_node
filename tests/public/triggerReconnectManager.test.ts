@@ -55,6 +55,24 @@ describe("TriggerReconnectManager", () => {
     expect(connect).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    new Error("Unexpected connection failure"),
+    new PlugError("Blocked", { code: "ACCOUNT_BLOCKED", authRelated: true }),
+  ])(
+    "should propagate a terminal failure unchanged without retrying",
+    async (failure) => {
+      const { manager } = createManager();
+      const connect = vi.fn(() => {
+        throw failure;
+      });
+      await expect(manager.connectWithRetry(connect)).rejects.toBe(failure);
+      expect(connect).toHaveBeenCalledOnce();
+      expect(manager.isConnectLoopActive()).toBe(false);
+      expect(manager.getReconnectAttempts()).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
+
   it("resets reconnect attempts after a successful connect", async () => {
     const { manager } = createManager();
     let attempts = 0;

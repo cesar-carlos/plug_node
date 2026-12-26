@@ -18,6 +18,11 @@ export interface TriggerReconnectManagerConfig {
   readonly onFatalError: (error: PlugError) => void;
 }
 
+type ConnectionAttempt =
+  | { readonly status: "connected" }
+  | { readonly status: "stopped"; readonly error: unknown }
+  | { readonly status: "retry"; readonly error: PlugError; readonly delayMs: number };
+
 export class TriggerReconnectManager {
   private reconnectAttempts = 0;
 
@@ -91,38 +96,46 @@ export class TriggerReconnectManager {
     return this.reconnectAttempts;
   }
 
+  private async attemptConnection(
+    connect: () => Promise<void>,
+  ): Promise<ConnectionAttempt> {
+    try {
+      await connect();
+      this.resetAttempts();
+      return { status: "connected" };
+    } catch (error: unknown) {
+      if (
+        !(error instanceof PlugError) ||
+        this.closed ||
+        !this.config.reconnectOnDisconnect ||
+        !error.retryable ||
+        (this.config.maxReconnectAttempts > 0 &&
+          this.reconnectAttempts >= this.config.maxReconnectAttempts)
+      ) {
+        return { status: "stopped", error };
+      }
+
+      // Count each failed connect once, including runtime reconnect attempts.
+      if (this.recordReconnectFailureAndIsCircuitOpen()) {
+        return {
+          status: "stopped",
+          error: createReconnectCircuitOpenError(error.message),
+        };
+      }
+      this.reconnectAttempts += 1;
+      return { status: "retry", error, delayMs: this.getReconnectDelayMs() };
+    }
+  }
+
   async connectWithRetry(connect: () => Promise<void>): Promise<void> {
     this.connectLoopActive = true;
     try {
       for (;;) {
-        try {
-          await connect();
-          this.resetAttempts();
-          return;
-        } catch (error: unknown) {
-          const plugError = error instanceof PlugError ? error : undefined;
-          if (
-            !plugError ||
-            this.closed ||
-            !this.config.reconnectOnDisconnect ||
-            !plugError.retryable ||
-            (this.config.maxReconnectAttempts > 0 &&
-              this.reconnectAttempts >= this.config.maxReconnectAttempts)
-          ) {
-            throw error;
-          }
-
-          // Single failure accounting site (not also in scheduleReconnect).
-          if (this.recordReconnectFailureAndIsCircuitOpen()) {
-            throw createReconnectCircuitOpenError(plugError.message);
-          }
-
-          this.reconnectAttempts += 1;
-          await this.delay(this.getReconnectDelayMs());
-          if (this.closed) {
-            throw error;
-          }
-        }
+        const attempt = await this.attemptConnection(connect);
+        if (attempt.status === "connected") return;
+        if (attempt.status === "stopped" || this.closed) throw attempt.error;
+        await this.delay(attempt.delayMs);
+        if (this.closed) throw attempt.error;
       }
     } finally {
       this.connectLoopActive = false;

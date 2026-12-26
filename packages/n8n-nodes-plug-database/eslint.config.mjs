@@ -21,8 +21,7 @@ export default [
     },
   },
   {
-    files: ["generated/shared/**/*.ts", "nodes/**/*.ts"],
-    ignores: ["nodes/**/*.node.ts"],
+    files: ["generated/shared/**/*.ts"],
     rules: {
       // Protocol helpers preserve typed errors for retries; node entry points
       // convert them to n8n errors. Remove when upstream supports that boundary.
