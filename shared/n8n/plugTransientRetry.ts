@@ -214,6 +214,11 @@ export const shouldRetryPlugOperation = (input: {
     getPlugOperationRetryKind(input.operation) === "sql" &&
     (ambiguousTransportErrorCodes.has(input.error.code) ||
       input.error.details?.commandDispatched === true ||
+      input.error.details?.outcomeUnknown === true ||
+      // Older hubs used the same 503 before dispatch and after losing the response.
+      (input.channel === "socket" &&
+        (input.error.statusCode === 503 || input.error.code === "SERVICE_UNAVAILABLE") &&
+        input.error.details?.commandDispatched !== false) ||
       (input.channel !== "socket" &&
         input.error.statusCode !== undefined &&
         input.error.statusCode >= 500))

@@ -23,6 +23,9 @@ export const resolveCommandTimeoutPolicy = (input: {
   readonly connectTimeoutMs: number;
 } => {
   validateTimeout(input.timeoutMs);
+  if (input.timeoutMs !== undefined && !Number.isInteger(input.timeoutMs)) {
+    throw new PlugValidationError("timeoutMs must be an integer.");
+  }
   validateTimeout(input.connectTimeoutMs);
   const commands = Array.isArray(input.command) ? input.command : [input.command];
   let hubWaitTimeoutMs = input.timeoutMs ?? DEFAULT_BRIDGE_WAIT_MS;

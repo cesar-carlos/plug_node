@@ -57,11 +57,15 @@ sequenceDiagram
 
 O body validado pelo hub para `agents:command` é o mesmo `AgentCommandBody` do REST (`agentId`, `command`, `timeoutMs`, `pagination`, `payloadFrameCompression`, `requestServerTimings`). A correlação no hub usa o `id` JSON-RPC de `command` (ecoado como `requestId` nas respostas).
 
-O node envia campos extras no envelope Socket (`protocolVersion`, `requestId`, `clientRequestId`) para correlação local e marcação de protocolo do cliente. O schema Zod do hub **ignora** esses campos (não fazem parte do contrato normativo); o runtime do node usa `requestId`/`clientRequestId` para filtrar respostas atrasadas ou de outras execuções.
+O node envia `protocolVersion` e `requestId` no envelope Socket. Hubs com suporte a `clientRequestId` devolvem esse identificador externo também em respostas de erro, notificações e arrays JSON-RPC. O node confere o eco quando presente e usa o `requestId` do Hub para acompanhar o stream. Um eco de outra execução invalida a correspondência mesmo quando o `requestId` coincide.
 
-Para comandos únicos com `command.id` preenchido, o node usa `String(command.id)` como `requestId` local; para notificações, probes e batch, gera um UUID. `clientRequestId` é enviado com o mesmo valor.
+Para comandos únicos, o node preserva `command.id` e omite o campo externo opcional se o ID ultrapassar 128 caracteres. A sondagem `rpc.discover` usa um UUID como ID JSON-RPC e aceita o documento OpenRPC dentro do limite padrão de 8 MiB. Isso permite correlacionar a resposta em Hubs anteriores pelo `requestId` mesmo sem eco.
+
+Notificações explícitas mantêm `id: null`. Elas e os arrays recebem um UUID externo. Um Hub antigo que atribui outro ID e omite o eco pode causar timeout nesses dois casos. A resposta alheia é descartada. O contrato de `sql.executeBatch` com um único ID é independente dos arrays JSON-RPC.
 
 O runtime só aceita `agents:command_response`, `agents:command_stream_chunk`, `agents:command_stream_complete` e `agents:stream_pull_response` que correspondem ao `requestId` e ao `streamId` ativos.
+
+Em lotes mistos, versões anteriores do Hub incluem uma falha `agent_offline` de ID nulo por notificação quando o agente está desconectado. A validação de identidade desconsidera esses itens apenas nesse envelope de falha anterior ao envio. O tratamento pode ser removido quando todos os Hubs suportados omitirem esses itens.
 
 Veja as [condições de fallback](#fallback) antes de decidir como tratar uma falha de conexão.
 

@@ -7,7 +7,6 @@ import {
 } from "../contracts/rpcIdentity";
 import { resolveCommandTimeoutPolicy } from "./commandTimeoutPolicy";
 import {
-  DEFAULT_API_VERSION,
   DEFAULT_CONSUMER_SOCKET_PULL_WINDOW,
   SOCKET_PROTOCOL_VERSION,
   type ConsumerCommandNotificationResponse,
@@ -15,7 +14,6 @@ import {
   type JsonObject,
   type NormalizedAgentRpcResponse,
   type PlugCommandTransportResult,
-  type RpcSingleCommand,
   type SocketCommandRuntimeMetrics,
   type SocketTransportNotificationResult,
   type SocketTransportResult,
@@ -92,12 +90,7 @@ export type {
   ExecuteConsumerCommandInput,
 } from "./consumerCommandSessionTypes";
 
-const buildCapabilityProbeCommand = (): RpcSingleCommand => ({
-  jsonrpc: "2.0",
-  method: "rpc.discover",
-  id: null,
-  api_version: DEFAULT_API_VERSION,
-});
+const maxClientRequestIdLength = 128;
 
 const waitForConsumerConnectionReady = async (
   transport: ConsumerSocketTransport,
@@ -768,7 +761,10 @@ export const executeConsumerCommand = async (
       input.transport.emit(consumerSocketCommandEvent, {
         protocolVersion: SOCKET_PROTOCOL_VERSION,
         requestId: commandRequestId,
-        clientRequestId: commandRequestId,
+        // A long JSON-RPC id is still valid. Use its existing requestId correlation.
+        ...(commandRequestId.length <= maxClientRequestIdLength
+          ? { clientRequestId: commandRequestId }
+          : {}),
         agentId: input.agentId,
         command,
         timeoutMs: timeouts.hubWaitTimeoutMs,
@@ -781,4 +777,4 @@ export const executeConsumerCommand = async (
   }
 };
 
-export const buildConsumerSocketCapabilityProbeCommand = buildCapabilityProbeCommand;
+export { buildConsumerSocketCapabilityProbeCommand } from "./consumerCommandWire";

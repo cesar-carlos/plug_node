@@ -30,6 +30,8 @@ Para outro ajuste, substitua o termo e o caminho do teste. Para localizar um tre
 - **Execute Batch, coalescência de itens** · [plugBatchCoalesce](../shared/n8n/plugBatchCoalesce.ts) · [teste](../tests/public/plugBatchCoalesce.test.ts) · [guia](./workflow-examples.md#execute-batch-with-coalesced-input-items)
 - **Linhas vazias, Aggregated JSON e metadados** · [nodeOutput](../shared/output/nodeOutput.ts) · [teste](../tests/public/output.test.ts) · [guia](./error-and-authorization-contracts.md#empty-sql-result-sets)
 - **REST SQL, retry e timeout** · [client](../shared/rest/client.ts) + [plugTransportExecutor](../shared/n8n/plugTransportExecutor.ts) · [teste](../tests/public/plugTransportExecutor.test.ts) · [guia](./communication-patterns.md#rest-flow)
+- **503 após envio, outcomeUnknown e reenvio SQL** · [política](../shared/n8n/plugTransientRetry.ts) · [teste](../tests/public/plugTransportExecutor.test.ts) · [guia](./performance-and-reliability.md#transient-retries)
+- **sql.cancel, client_token, traceparent e tracestate** · [defaults](../shared/n8n/plugCommandDefaults.ts) · [teste](../tests/public/legacySqlValidation.test.ts) · [guia](./error-and-authorization-contracts.md#sql-validation-behavior)
 - **Identidade RPC e correlação de respostas** · [rpcIdentity](../shared/contracts/rpcIdentity.ts) · [teste](../tests/internal/rpcIdentity.test.ts) · [guia](./communication-patterns.md#response-identity-and-legacy-compatibility)
 
 ## Agent Action I/O e SQL Extensions

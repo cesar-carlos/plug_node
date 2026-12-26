@@ -132,7 +132,7 @@ Hints do **not** override explicit **Prefer DB Streaming**, **Max Parallel Read-
 
 ## Bulk Insert limits
 
-Bulk Insert validates at most **50,000** rows and **10 MiB** of serialized `table`/`columns`/`rows` JSON before dispatch (hub `AGENT_SQL_BULK_INSERT_MAX_ROWS` / `AGENT_SQL_BULK_INSERT_MAX_JSON_BYTES`). Validation counts exact UTF-8 JSON bytes one row at a time and stops when the limit is exceeded. Split larger loads into multiple node runs or batches manually.
+Guided Bulk Insert keeps its **50,000** row guard. Advanced JSON-RPC allows the Hub's configurable range up to **1,000,000** rows. Both paths count the entire serialized `params` object, including credentials and options, up to **10 MiB** in UTF-8. Counting stops as soon as the budget is exceeded. The Hub enforces the installed `AGENT_SQL_BULK_INSERT_MAX_ROWS` and `AGENT_SQL_BULK_INSERT_MAX_JSON_BYTES` limits, which default to 50,000 rows and 10 MiB. Split larger loads before sending them.
 
 ## Timeouts and cancellation
 
@@ -160,6 +160,8 @@ The hub capability probe is single-flight and cached for **60 seconds** per conn
 ## Transient retries
 
 The node supports up to three attempts (initial plus two retries) for eligible transient failures. Metadata operations retain their existing retry policy. SQL operations are retried only when the failure establishes that redispatch is safe.
+
+A Socket `503` or `SERVICE_UNAVAILABLE` is ambiguous on older Hubs. SQL retry requires explicit `details.commandDispatched: false`. A dispatched command or `outcomeUnknown: true` blocks replay. Check the original outcome before retrying manually. Explicit notifications retain their null ID on eligible retries.
 
 SQL timeouts on REST or Socket, missing/ambiguous HTTP responses, HTTP 5xx, disconnected transports and rejected pulls after dispatch are not automatically retried. They may indicate an already-running command. Relay fallback is allowed only before actual command dispatch, when the capability probe establishes that consumer commands are unsupported. No fallback is permitted after dispatch.
 

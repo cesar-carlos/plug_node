@@ -7,10 +7,8 @@ import type {
 } from "../contracts/api";
 import { getPlugOperationRetryKind } from "./plugTransientRetry";
 
-const rotateSingleCommandId = (command: RpcSingleCommand): RpcSingleCommand => ({
-  ...command,
-  id: randomUUID(),
-});
+const rotateSingleCommandId = (command: RpcSingleCommand): RpcSingleCommand =>
+  command.id === null ? command : { ...command, id: randomUUID() };
 
 /** Fresh JSON-RPC ids on transient retry avoid hub replay_detected (-32014). */
 export const rotateBuiltRequestCommandIdsForRetry = (

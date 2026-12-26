@@ -25,7 +25,7 @@ import {
   toOptionalString,
 } from "./plugExecutionParameters";
 import {
-  assertBulkInsertWithinHubLimits,
+  plugBulkInsertMaxRows,
   resolveAutoMaxParallelReadOnlyBatchItems,
 } from "./plugSqlPerformanceHints";
 
@@ -243,6 +243,13 @@ export const buildGuidedSqlCommand = (
   ) as string;
   const options = toCollection(context, "sqlOptions", itemIndex);
   const params = parseOptionalJsonObject(namedParamsJson, "Named Params JSON");
+  if (Buffer.byteLength(sql) > legacySqlHubLimits.sqlBytes)
+    throw new PlugValidationError("SQL exceeds 1048576 UTF-8 bytes");
+  if (
+    params &&
+    Buffer.byteLength(JSON.stringify(params)) > legacySqlHubLimits.namedParamsBytes
+  )
+    throw new PlugValidationError("Named params exceed 2097152 UTF-8 bytes");
   const timeoutMs = readSqlNumber("timeout_ms", options.timeoutMs);
   const maxRows = readSqlNumber("max_rows", options.maxRows);
   const executionMode =
@@ -281,6 +288,11 @@ export const buildGuidedSqlCommand = (
     );
   }
 
+  if (multiResult && (page !== undefined || pageSize !== undefined || cursor)) {
+    throw new PlugValidationError(
+      "Multi Result cannot be combined with Page, Page Size, or Cursor",
+    );
+  }
   if (multiResult === true && params !== undefined) {
     throw new PlugValidationError(
       "Multi Result cannot be combined with Named Params JSON",
@@ -461,7 +473,6 @@ export const buildGuidedBulkInsertCommand = (
   }
   const columns = parseBulkInsertColumns(parsedColumns);
   const rows = parseBulkInsertRows(parsedRows, columns.length);
-  assertBulkInsertWithinHubLimits(table.trim(), columns, rows);
   const timeoutMs = readSqlNumber("timeout_ms", options.timeoutMs);
   const database = toOptionalString(options.database);
   const idempotencyKey = toOptionalString(options.idempotencyKey);
@@ -489,6 +500,7 @@ export const buildGuidedBulkInsertCommand = (
     executionContext,
     apiVersion,
     meta,
+    plugBulkInsertMaxRows,
   );
 
   return {

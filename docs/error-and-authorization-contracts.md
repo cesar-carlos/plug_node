@@ -118,7 +118,15 @@ The legacy session runner applies the following rules within one execution. Agen
 
 HTTP `429` responses keep the user-facing message `Plug rate limited this request.` and include the server rate-limit text in `description` when the API provides it, plus `Retry-After` guidance when present.
 
+For a Hub `SERVICE_UNAVAILABLE` with `outcomeUnknown: true`, Continue On Fail preserves the safe outcome flag and a confirmed `commandDispatched: true`, and marks the error as non-retryable. Check the command status before another attempt. For older Hubs see [ambiguous Socket responses](./performance-and-reliability.md#transient-retries).
+
 ## SQL validation behavior
+
+Use a nonblank string or a number for a JSON-RPC ID. Omit the ID for automatic assignment or use `null` for an explicit notification. Supply integer milliseconds for the bridge timeout. Known metadata fields are validated before dispatch. Use nonblank `trace_id`, `request_id` and `agent_id`, an ISO timestamp with timezone and valid W3C `traceparent` and `tracestate`. The node trims surrounding trace whitespace and preserves extensions. The legacy `outbound_compression` values are `auto`, `none` and `gzip`. Compression still follows the negotiated transport policy.
+
+For `sql.cancel`, the configured token takes precedence over `params.client_token`. With no configured token the explicit value survives serialization. The aliases `clientToken` and `auth` are preserved. The agent must support cancellation and authorize the selected execution.
+
+Do not combine `multi_result: true` with a cursor or numbered pagination. SQL text is limited to 1 MiB and JSON-encoded named parameters to 2 MiB per command, including each batch item. Discovery, health, profile and token-policy parameters allow 64 KiB per call. Byte counts use UTF-8. See [Bulk Insert limits](./performance-and-reliability.md#bulk-insert-limits) for operator settings.
 
 Guided SQL and advanced JSON-RPC validate legacy commands before REST or Socket dispatch. The Hub caps `timeout_ms` at 300,000 for `sql.execute`, `sql.executeBatch` and `sql.bulkInsert`. It also caps `max_rows` at 1,000,000 for queries and batches, `page_size` at 50,000 for queries, and batches at 32 commands including coalesced items. These Hub limits apply even when the agent schema accepts larger numbers. Negotiated limits may be lower.
 

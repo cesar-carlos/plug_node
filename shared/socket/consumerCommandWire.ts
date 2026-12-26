@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { DEFAULT_API_VERSION } from "../contracts/api";
 
 import type {
   BridgeCommand,
@@ -219,6 +220,14 @@ export const toConsumerCommandRequestId = (value: unknown): string | undefined =
 
   return undefined;
 };
+
+// Older hubs correlate only command.id and assign unrelated IDs to notifications.
+export const buildConsumerSocketCapabilityProbeCommand = (): RpcSingleCommand => ({
+  jsonrpc: "2.0",
+  method: "rpc.discover",
+  id: randomUUID(),
+  api_version: DEFAULT_API_VERSION,
+});
 
 export const resolveConsumerCommandRequestId = (command: BridgeCommand): string => {
   if (Array.isArray(command)) {

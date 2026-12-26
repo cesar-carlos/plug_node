@@ -98,8 +98,11 @@ const countBulkInsertJsonBytes = (
   table: string,
   columns: readonly { readonly name: string; readonly type: string }[],
   rows: readonly (readonly unknown[])[],
+  extraFields: object,
 ): number => {
-  let bytes = Buffer.byteLength(JSON.stringify({ table, columns, rows: [] }));
+  let bytes = Buffer.byteLength(
+    JSON.stringify({ ...extraFields, table, columns, rows: [] }),
+  );
   for (let index = 0; index < rows.length; index++) {
     if (bytes > plugBulkInsertMaxJsonBytes) break;
     bytes += Buffer.byteLength(JSON.stringify(rows[index])) + (index > 0 ? 1 : 0);
@@ -111,14 +114,16 @@ export const assertBulkInsertWithinHubLimits = (
   table: string,
   columns: readonly { readonly name: string; readonly type: string }[],
   rows: readonly (readonly unknown[])[],
+  extraFields: object = {},
+  maxRows = plugBulkInsertMaxRows,
 ): void => {
-  if (rows.length > plugBulkInsertMaxRows) {
+  if (rows.length > maxRows) {
     throw new PlugValidationError(
-      `Bulk Insert rows (${rows.length.toLocaleString()}) exceed the hub limit of ${plugBulkInsertMaxRows.toLocaleString()}. Split into batches of at most ${plugBulkInsertMaxRows.toLocaleString()} rows.`,
+      `Bulk Insert rows (${rows.length.toLocaleString()}) exceed the limit of ${maxRows.toLocaleString()}. Split into batches of at most ${maxRows.toLocaleString()} rows.`,
     );
   }
 
-  const serializedBytes = countBulkInsertJsonBytes(table, columns, rows);
+  const serializedBytes = countBulkInsertJsonBytes(table, columns, rows, extraFields);
   if (serializedBytes > plugBulkInsertMaxJsonBytes) {
     const maxMiB = Math.round(plugBulkInsertMaxJsonBytes / (1024 * 1024));
     throw new PlugValidationError(

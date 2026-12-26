@@ -85,7 +85,8 @@ class MockSocket {
           "object" &&
         (payload as { command?: { method?: string; id?: unknown } }).command?.method ===
           "rpc.discover" &&
-        (payload as { command?: { method?: string; id?: unknown } }).command?.id === null;
+        typeof (payload as { command?: { id?: unknown } }).command?.id === "string" &&
+        (payload as { command?: { params?: unknown } }).command?.params === undefined;
 
       if (isProbe && suppressProbeResponse) {
         return;
@@ -116,7 +117,17 @@ class MockSocket {
               id: requestId,
               success: true,
               result: {
-                policy: "approved",
+                ...(isProbe
+                  ? {
+                      openrpc: "1.3.2",
+                      info: {
+                        title: "Fixture",
+                        version: "1",
+                        description: "x".repeat(65536),
+                      },
+                      methods: [],
+                    }
+                  : { policy: "approved" }),
               },
             },
           },

@@ -8,6 +8,48 @@ import type {
 } from "../../shared/contracts/api";
 
 describe("RPC response identity", () => {
+  it("should tolerate legacy offline placeholders only for notifications in mixed batches", () => {
+    const commands = [{ id: "one" }, { id: null }];
+    const error = {
+      code: -32000,
+      message: "agent_offline",
+      data: { reason: "agent_disconnected_at_dispatch" },
+    };
+    const item = { id: "one", success: false, error };
+    const placeholder = { ...item, id: null };
+    const envelope = { type: "batch", success: false, items: [item, placeholder] };
+    expect(() => assertRpcResponseIdentity(envelope, commands)).not.toThrow();
+    expect(() => assertRpcResponseIdentity([item], commands)).not.toThrow();
+    expect(() => assertRpcResponseIdentity(envelope, [{ id: "one" }])).toThrow(
+      /identity/,
+    );
+    for (const invalid of [
+      { ...placeholder, success: true },
+      { ...placeholder, error: { code: -32000, message: "other" } },
+      { ...item, id: "other" },
+    ]) {
+      expect(() =>
+        assertRpcResponseIdentity({ ...envelope, items: [item, invalid] }, commands),
+      ).toThrow(/identity/);
+    }
+  });
+  it("should distinguish typed batch IDs and check known IDs alongside generated ones", () => {
+    expect(() =>
+      assertRpcResponseIdentity([{ id: 1 }, { id: "1" }], [{ id: "1" }, { id: 1 }]),
+    ).not.toThrow();
+    expect(() =>
+      assertRpcResponseIdentity(
+        [{ id: "wrong" }, { id: "generated" }],
+        [{ id: "known" }, {}],
+      ),
+    ).toThrow(/identity/);
+    expect(() =>
+      assertRpcResponseIdentity(
+        [{ id: "known" }, { id: "generated" }],
+        [{ id: "known" }, {}],
+      ),
+    ).not.toThrow();
+  });
   it("checks completeness even when the Hub generates request IDs", () => {
     expect(() => assertRpcResponseIdentity([], [{}, {}])).toThrow(/incomplete/);
     expect(() =>

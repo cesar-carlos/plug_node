@@ -36,6 +36,21 @@ const plan = {
   ],
 };
 describe("SQL extension lifecycle", () => {
+  it("should enforce the Hub's 64 KiB serialized health parameters before dispatch", async () => {
+    const send = vi.fn(async () => {
+      throw new Error("fixture boundary reached");
+    });
+    const size = 65536 - Buffer.byteLength(JSON.stringify({ client_token: "" }));
+    const token = "é".repeat(Math.floor(size / 2)) + "x".repeat(size % 2);
+    await expect(
+      callSqlExtension(send, "agent.getHealth", {}, token + "x"),
+    ).rejects.toMatchObject({ code: "INVALID_REQUEST" });
+    expect(send).not.toHaveBeenCalled();
+    await expect(
+      callSqlExtension(send, "agent.getHealth", {}, token),
+    ).rejects.toBeInstanceOf(Error);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
   it("applies the 2 MiB SQL limit to UTF-8 params including the credential", async () => {
     const input = {
       ...plan,

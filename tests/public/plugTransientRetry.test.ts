@@ -198,6 +198,7 @@ describe("plugTransientRetry", () => {
         error: new PlugError("overloaded", {
           code: "SERVICE_UNAVAILABLE",
           statusCode: 503,
+          details: { commandDispatched: false },
           retryable: true,
         }),
       }),

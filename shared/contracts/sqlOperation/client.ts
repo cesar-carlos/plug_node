@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { HUB_METADATA_PARAMS_MAX_BYTES } from "../api";
 import { z } from "zod4";
 import {
   ActionIoError,
@@ -120,7 +121,9 @@ export const callSqlExtension = async (
   const params: Record<string, unknown> = { ...input, client_token: token };
   const paramsJson = JSON.stringify(params);
   const paramsBytes = Buffer.byteLength(paramsJson);
-  if (paramsBytes > 2097152 || !contract.params.safeParse(params).success)
+  const maxParamsBytes =
+    method === "agent.getHealth" ? HUB_METADATA_PARAMS_MAX_BYTES : 2097152;
+  if (paramsBytes > maxParamsBytes || !contract.params.safeParse(params).success)
     throw new ActionIoError("INVALID_REQUEST", false);
   if (
     method === "sql.describeSchema" &&

@@ -46,7 +46,7 @@ export const matchesConsumerCommandRequest = (
     readonly clientRequestId?: string;
   },
   requestId: string,
-): boolean => payload.requestId === requestId || payload.clientRequestId === requestId;
+): boolean => (payload.clientRequestId ?? payload.requestId) === requestId;
 
 export const matchesConsumerStreamPullResponse = (
   response: ConsumerCommandStreamPullResponsePayload,

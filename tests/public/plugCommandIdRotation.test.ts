@@ -20,6 +20,16 @@ const baseRequest = (): BuiltCommandRequest => ({
 });
 
 describe("rotateBuiltRequestCommandIdsForRetry", () => {
+  it("should keep notifications as notifications across retries", () => {
+    const request = {
+      ...baseRequest(),
+      operation: "discoverRpc" as const,
+      command: { method: "rpc.discover" as const, id: null },
+    };
+    expect(rotateBuiltRequestCommandIdsForRetry(request, 1).command).toMatchObject({
+      id: null,
+    });
+  });
   it("keeps the first attempt unchanged", () => {
     const request = baseRequest();
     expect(rotateBuiltRequestCommandIdsForRetry(request, 0)).toBe(request);

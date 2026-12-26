@@ -834,6 +834,22 @@ describe("buildNodeOutputItems", () => {
 });
 
 describe("error output helpers", () => {
+  it("should keep only safe dispatch flags and discourage retry on an unknown outcome", () => {
+    const error = new PlugError("Unavailable", {
+      code: "SERVICE_UNAVAILABLE",
+      statusCode: 503,
+      retryable: true,
+      details: { commandDispatched: true, outcomeUnknown: true, secret: "hidden" },
+    });
+    const result = serializeErrorForContinueOnFail(error);
+    expect(result).toMatchObject({
+      code: "SERVICE_UNAVAILABLE",
+      statusCode: 503,
+      retryable: false,
+      description: expect.stringMatching(/outcome/i),
+    });
+    expect(result.details).toEqual({ commandDispatched: true, outcomeUnknown: true });
+  });
   it("strips technicalMessage and details from node-facing Plug errors", () => {
     const sanitized = toNodeFacingError(
       new PlugError("Operator-safe message", {

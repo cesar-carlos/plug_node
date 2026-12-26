@@ -15,7 +15,7 @@ import { PlugValidationError } from "../contracts/errors";
 import { parseOptionalJsonObject } from "../utils/json";
 import {
   assertAdvancedJsonRpcMethod,
-  parseAdvancedJsonRpcCommand,
+  parseAdvancedJsonRpcEnvelope,
 } from "./plugAdvancedJsonRpcValidation";
 import { applyCommandDefaults } from "./plugCommandDefaults";
 import {
@@ -252,7 +252,7 @@ const buildAdvancedCommand = (
     throw new PlugValidationError("Raw JSON-RPC Command is required");
   }
 
-  const parsed = parseAdvancedJsonRpcCommand(parsedObject);
+  const parsed = parseAdvancedJsonRpcEnvelope(parsedObject);
   const expectedMethod = operationMethodMap[operation];
   assertAdvancedJsonRpcMethod(parsed, expectedMethod);
 
@@ -492,6 +492,9 @@ export const finalizeBuiltCommandRequest = (
   config: PlugClientNodeExecutionConfig,
   operation?: string,
 ): BuiltCommandRequest => {
+  if (builtRequest.timeoutMs !== undefined && !Number.isInteger(builtRequest.timeoutMs)) {
+    throw new PlugValidationError("timeoutMs must be an integer.");
+  }
   const resolvedOperation =
     operation ?? (context.getNodeParameter("operation", itemIndex) as string);
   const channel = config.supportsSocket

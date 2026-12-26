@@ -1,4 +1,5 @@
 import { scheduleDeadline } from "../../generated/shared/utils/timers";
+import { defaultMaxBufferedBytes } from "../../generated/shared/socket/streamCommandSessionCommon";
 import { sleepMs } from "../../generated/shared/n8n/plugTransientRetry";
 import { AgentStreamLimitCache } from "../../generated/shared/socket/agentStreamLimitCache";
 import { randomUUID } from "node:crypto";
@@ -221,7 +222,8 @@ export class ConsumerSocketExecutionManager {
             payloadFrameSigning: input.payloadFrameSigning,
             responseMode: "aggregatedJson",
             bufferLimits: {
-              maxBufferedBytes: 64 * 1024,
+              // A correlated probe now receives the complete OpenRPC document.
+              maxBufferedBytes: defaultMaxBufferedBytes,
               maxBufferedChunkItems: 4,
               maxBufferedRows: 128,
             },

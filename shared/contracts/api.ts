@@ -1,5 +1,6 @@
 export const DEFAULT_BASE_URL = "https://plug-server.se7esistemassinop.com.br/api/v1";
 export const DEFAULT_API_VERSION = "2.8";
+export const HUB_METADATA_PARAMS_MAX_BYTES = 64 * 1024;
 export const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 /** Max wait for socket `connection:ready` before failing the command (separate from idle command timeout). */
 export const DEFAULT_SOCKET_CONNECT_TIMEOUT_MS = 10_000;

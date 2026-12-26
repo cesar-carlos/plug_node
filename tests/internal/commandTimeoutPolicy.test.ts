@@ -9,6 +9,9 @@ const sql = (method: string, timeout: number): RpcSingleCommand => ({
 });
 
 describe("resolveCommandTimeoutPolicy", () => {
+  it("should reject fractional bridge timeouts", () => {
+    expect(() => resolveCommandTimeoutPolicy({ timeoutMs: 1.5 })).toThrow(/integer/i);
+  });
   it("should keep connection wait independent of a short hub deadline", () => {
     expect(resolveCommandTimeoutPolicy({ timeoutMs: 100 })).toEqual({
       hubWaitTimeoutMs: 100,

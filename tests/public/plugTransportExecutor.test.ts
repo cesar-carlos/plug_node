@@ -193,6 +193,35 @@ describe("executeBuiltCommandWithRetry", () => {
     },
   );
 
+  it.each([
+    undefined,
+    { commandDispatched: true, outcomeUnknown: true },
+    { outcomeUnknown: true },
+  ])("should not resend SQL on ambiguous Socket 503 (%j)", async (details) => {
+    const error = new PlugError("Unavailable", {
+      code: "SERVICE_UNAVAILABLE",
+      statusCode: 503,
+      retryable: true,
+      details,
+    });
+    const socketExecutor = vi.fn().mockRejectedValue(error);
+    await expect(
+      executeBuiltCommandWithRetry({
+        builtRequest: {
+          ...baseRestRequest(),
+          channel: "socket",
+          socketImplementation: "agentsCommand",
+        },
+        requester: vi.fn(),
+        sessionRunner,
+        config: { supportsSocket: true, socketExecutor },
+        includeMetadata: false,
+      }),
+    ).rejects.toBe(error);
+    expect(socketExecutor).toHaveBeenCalledTimes(1);
+    expect(sleepMs).not.toHaveBeenCalled();
+  });
+
   it("should dispatch SQL only once after a socket disconnect", async () => {
     const error = new PlugError("disconnected", {
       code: "SOCKET_DISCONNECTED",

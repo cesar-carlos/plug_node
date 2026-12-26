@@ -48,6 +48,21 @@ export const toNodeFacingError = (error: unknown): Error | string => {
       correlationId: error.correlationId,
     });
     if (availability) return availability;
+    if (error.code === "SERVICE_UNAVAILABLE" && error.details?.outcomeUnknown === true) {
+      return new PlugError(error.message, {
+        code: error.code,
+        statusCode: error.statusCode,
+        correlationId: error.correlationId,
+        retryable: false,
+        description: "The command outcome is unknown. Check its status before retrying.",
+        details: {
+          outcomeUnknown: true,
+          ...(error.details.commandDispatched === true
+            ? { commandDispatched: true }
+            : {}),
+        },
+      });
+    }
     return new PlugError(error.message, {
       code: error.code,
       statusCode: error.statusCode,

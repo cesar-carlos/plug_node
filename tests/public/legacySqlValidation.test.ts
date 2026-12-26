@@ -16,6 +16,291 @@ const credentials = {
 };
 
 const sql = "SELECT 1";
+const build = (parameters: Record<string, unknown>, channel = "rest") =>
+  buildBuiltCommandRequest(
+    createMockExecuteContext({
+      credentials,
+      parameters: { channel, ...parameters },
+      responses: [],
+      nodeTypeVersion: 2,
+    }),
+    0,
+    credentials,
+    { supportsSocket: true },
+  );
+
+describe("legacy bridge ingress", () => {
+  it.each(["rest", "socket"])(
+    "should preserve an explicit cancel token on %s without a credential override",
+    (channel) => {
+      const params = { execution_id: "x", client_token: "explicit-fixture" };
+      const parameters = {
+        channel,
+        operation: "cancelSql",
+        inputMode: "advanced",
+        advancedCommandJson: JSON.stringify({ method: "sql.cancel", params }),
+      };
+      const defaults = { ...credentials, clientToken: undefined };
+      const context = createMockExecuteContext({
+        parameters,
+        credentials: defaults,
+        responses: [],
+        nodeTypeVersion: 2,
+      });
+      const command = buildBuiltCommandRequest(context, 0, defaults, {
+        supportsSocket: true,
+      }).command;
+      expect(JSON.parse(JSON.stringify(command))).toMatchObject({ params });
+      expect(build(parameters, channel).command).toMatchObject({
+        params: { ...params, client_token: credentials.clientToken },
+      });
+    },
+  );
+  it("should trim outer trace whitespace like the Hub without modifying other fields", () => {
+    const traceparent = "00-" + "a".repeat(32) + "-" + "b".repeat(16) + "-01";
+    const meta = {
+      traceparent: " " + traceparent + "\n",
+      tracestate: " vendor=one ",
+      extension: " kept ",
+    };
+    const expected = { traceparent, tracestate: "vendor=one", extension: " kept " };
+    expect(parseAdvancedJsonRpcCommand({ method: "rpc.discover", meta })).toMatchObject({
+      meta: expected,
+    });
+    expect(
+      build({
+        operation: "discoverRpc",
+        discoverOptions: { metaJson: JSON.stringify(meta) },
+      }).command,
+    ).toMatchObject({ meta: expected });
+  });
+  it.each(["rest", "socket"])(
+    "should reject incompatible options before %s dispatch",
+    (channel) => {
+      for (const pagination of [{ page: 1, page_size: 1 }, { cursor: "next" }]) {
+        const options = { multi_result: true, ...pagination };
+        expect(() =>
+          build(
+            {
+              operation: "executeSql",
+              sql,
+              sqlOptions: {
+                multiResult: true,
+                page: pagination.page,
+                pageSize: pagination.page_size,
+                cursor: pagination.cursor,
+              },
+            },
+            channel,
+          ),
+        ).toThrow(/multi.result/i);
+        expect(() =>
+          build(
+            {
+              operation: "executeSql",
+              inputMode: "advanced",
+              advancedCommandJson: JSON.stringify({
+                method: "sql.execute",
+                params: { sql, options },
+              }),
+            },
+            channel,
+          ),
+        ).toThrow("multi_result");
+      }
+    },
+  );
+  it.each(["rest", "socket"])(
+    "should validate final metadata and timeout on %s",
+    (channel) => {
+      for (const inputMode of ["guided", "advanced"]) {
+        const params = {
+          operation: "discoverRpc",
+          inputMode,
+          advancedCommandJson: JSON.stringify({ method: "rpc.discover" }),
+        };
+        expect(() =>
+          build({ ...params, discoverOptions: { timeoutMs: 1.5 } }, channel),
+        ).toThrow(/timeout/i);
+        expect(() =>
+          build(
+            {
+              ...params,
+              discoverOptions: { metaJson: JSON.stringify({ traceparent: "bad" }) },
+            },
+            channel,
+          ),
+        ).toThrow("traceparent");
+        expect(
+          build(
+            {
+              ...params,
+              discoverOptions: {
+                timeoutMs: 3000,
+                metaJson: JSON.stringify({ tracestate: "a=ok" }),
+              },
+            },
+            channel,
+          ).command,
+        ).toMatchObject({ meta: { tracestate: "a=ok" } });
+      }
+    },
+  );
+  it.each([
+    { trace_id: " " },
+    { trace_id: 1 },
+    { timestamp: "bad" },
+    { outbound_compression: "br" },
+    { traceparent: "bad" },
+    { tracestate: "no-equals" },
+    { tracestate: "a=" + "x".repeat(257) },
+    { tracestate: "a=\u0001" },
+    { tracestate: Array(33).fill("a=1").join(",") },
+    { tracestate: "A=1" },
+    { tracestate: "a=" + "a".repeat(256) + ",b=" + "b".repeat(252) },
+  ])("should reject malformed RPC meta %j", (meta) => {
+    expect(() => parseAdvancedJsonRpcCommand({ method: "rpc.discover", meta })).toThrow(
+      Object.keys(meta)[0],
+    );
+  });
+  it("should retain extensions and valid trace context and reject empty ids", () => {
+    const meta = {
+      traceparent: "00-" + "A".repeat(32) + "-" + "b".repeat(16) + "-01",
+      tracestate: "a@b=1, c=value=ok",
+      timestamp: "2026-01-02T03:04:05+03:00",
+      outbound_compression: "gzip",
+      extension: "kept",
+    };
+    for (const id of [0, null, "x"])
+      expect(
+        parseAdvancedJsonRpcCommand({ method: "rpc.discover", meta, id }),
+      ).toMatchObject({ id, meta });
+    expect(() => parseAdvancedJsonRpcCommand({ method: "rpc.discover", id: "" })).toThrow(
+      "id",
+    );
+  });
+  it("should count UTF-8 SQL and serialized parameter bytes per command", () => {
+    const text = "é".repeat(524288);
+    const named = { x: "x".repeat(2097152 - 8) };
+    const query = { sql: text, params: named };
+    for (const command of [
+      (item: unknown) => ({ method: "sql.execute", params: item }),
+      (item: unknown) => ({ method: "sql.executeBatch", params: { commands: [item] } }),
+    ]) {
+      expect(() => parseAdvancedJsonRpcCommand(command(query))).not.toThrow();
+      expect(() =>
+        parseAdvancedJsonRpcCommand(command({ ...query, sql: text + "x" })),
+      ).toThrow(/sql.*bytes/i);
+      expect(() =>
+        parseAdvancedJsonRpcCommand(command({ sql, params: { x: named.x + "x" } })),
+      ).toThrow(/params.*bytes/i);
+    }
+    expect(() =>
+      build({
+        operation: "executeSql",
+        sql,
+        namedParamsJson: JSON.stringify({ x: named.x + "x" }),
+      }),
+    ).toThrow(/params.*bytes/i);
+    expect(() =>
+      build(
+        {
+          operation: "executeBatch",
+          batchCommandsJson: JSON.stringify([{ sql: text + "x" }]),
+        },
+        "socket",
+      ),
+    ).toThrow(/sql.*bytes/i);
+  });
+  it("should validate discovery and credential carrier sizes after defaults", () => {
+    const params = { x: "x".repeat(65536 - 8) };
+    expect(() =>
+      parseAdvancedJsonRpcCommand({
+        method: "rpc.discover",
+        params: { x: params.x + "x" },
+      }),
+    ).toThrow(/bytes/i);
+    expect(() =>
+      parseAdvancedJsonRpcCommand({ method: "rpc.discover", params }),
+    ).not.toThrow();
+    expect(() =>
+      build({
+        operation: "discoverRpc",
+        discoverParamsJson: JSON.stringify({ x: params.x + "x" }),
+      }),
+    ).toThrow(/bytes/i);
+    expect(() =>
+      build({ operation: "getAgentProfile", clientToken: "x".repeat(65536) }),
+    ).toThrow(/bytes/i);
+  });
+  it("should include the injected credential and optional fields in the bulk byte budget", () => {
+    const params = {
+      table: "fixture",
+      columns: [{ name: "v", type: "text" }],
+      rows: [[""]],
+      database: "db",
+    };
+    params.rows[0][0] = "x".repeat(
+      10 * 1024 * 1024 - Buffer.byteLength(JSON.stringify(params)),
+    );
+    expect(() =>
+      parseAdvancedJsonRpcCommand({
+        method: "sql.bulkInsert",
+        params: { ...params, options: { timeout_ms: 5 } },
+      }),
+    ).toThrow(/bytes/i);
+    expect(() =>
+      build({
+        operation: "bulkInsertSql",
+        inputMode: "advanced",
+        advancedCommandJson: JSON.stringify({ method: "sql.bulkInsert", params }),
+      }),
+    ).toThrow(/bytes/i);
+  });
+  it("should leave configured bulk row limits above the guided default to the Hub", () => {
+    const params = {
+      table: "fixture",
+      columns: [{ name: "v", type: "text" }],
+      rows: Array.from({ length: 50001 }, () => ["x"]),
+    };
+    expect(() =>
+      build({
+        operation: "bulkInsertSql",
+        inputMode: "advanced",
+        advancedCommandJson: JSON.stringify({ method: "sql.bulkInsert", params }),
+      }),
+    ).not.toThrow();
+    expect(() =>
+      build({
+        operation: "bulkInsertSql",
+        bulkInsertTable: params.table,
+        bulkInsertColumnsJson: JSON.stringify(params.columns),
+        bulkInsertRowsJson: JSON.stringify(params.rows),
+      }),
+    ).toThrow(/split into batches/i);
+  });
+  it.each(["rest", "socket"])(
+    "should retain cancellation credentials for %s",
+    (channel) => {
+      const params = { request_id: "r", clientToken: "alias", auth: "alias" };
+      expect(
+        build({ operation: "cancelSql", cancelRequestId: "r" }, channel).command,
+      ).toMatchObject({
+        params: { request_id: "r", client_token: credentials.clientToken },
+      });
+      expect(
+        build(
+          {
+            operation: "cancelSql",
+            inputMode: "advanced",
+            advancedCommandJson: JSON.stringify({ method: "sql.cancel", params }),
+          },
+          channel,
+        ).command,
+      ).toMatchObject({ params: { ...params, client_token: credentials.clientToken } });
+    },
+  );
+});
 const commands = (count: number, execution_order: unknown = 0) =>
   Array.from({ length: count }, () => ({ sql, execution_order }));
 const column = (type = "text", max_len: unknown = 0) => ({

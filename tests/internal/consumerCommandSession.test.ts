@@ -1164,12 +1164,131 @@ describe("executeConsumerCommand", () => {
     });
   });
 
+  it.each([128, 129])(
+    "should preserve a %i character RPC id without exceeding the external echo limit",
+    async (size) => {
+      const id = "a".repeat(size);
+      const { transport, dispatch } = createControlledTransport();
+      vi.mocked(transport.emit).mockImplementation((_event, payload) => {
+        const body = payload as { command: { id: string }; clientRequestId?: string };
+        expect(body.command.id).toBe(id);
+        expect(body.clientRequestId?.length ?? 0).toBeLessThanOrEqual(128);
+        if (size === 128) expect(body.clientRequestId).toBe(id);
+        dispatch("agents:command_response", buildCommandSuccessResponse(id));
+      });
+      await expect(
+        executeConsumerCommand({
+          transport,
+          session,
+          agentId: "agent",
+          command: { jsonrpc: "2.0", id, method: "rpc.discover" },
+          responseMode: "aggregatedJson",
+        }),
+      ).resolves.toMatchObject({ requestId: id });
+    },
+  );
+
+  it("should use a fresh correlated rpc.discover call for old hubs without echo", () => {
+    const probe = buildConsumerSocketCapabilityProbeCommand();
+    expect(probe).toMatchObject({ method: "rpc.discover", id: expect.any(String) });
+    expect(probe.id).not.toEqual(buildConsumerSocketCapabilityProbeCommand().id);
+  });
+
+  it("should ignore a foreign echo even when its hub id matches the pending command", async () => {
+    const { transport, dispatch } = createControlledTransport();
+    vi.mocked(transport.emit).mockImplementation(() => {
+      dispatch("agents:command_response", {
+        success: false,
+        requestId: "cmd",
+        clientRequestId: "other",
+        error: { code: "FAIL", message: "foreign" },
+      });
+      dispatch("agents:command_response", buildCommandSuccessResponse("cmd"));
+    });
+    await expect(
+      executeConsumerCommand({
+        transport,
+        session,
+        agentId: "agent",
+        command: { jsonrpc: "2.0", id: "cmd", method: "rpc.discover" },
+        responseMode: "aggregatedJson",
+      }),
+    ).resolves.toMatchObject({ requestId: "cmd" });
+  });
+
+  it.each(["batch", "notification", "error"])(
+    "should match the client echo on %s responses",
+    async (kind) => {
+      const { transport, dispatch } = createControlledTransport();
+      vi.mocked(transport.emit).mockImplementation((_event, body) => {
+        const clientRequestId = readCommandRequestId(body);
+        const payload =
+          kind === "error"
+            ? {
+                success: false,
+                clientRequestId,
+                error: {
+                  code: "SERVICE_UNAVAILABLE",
+                  message: "Interrupted",
+                  statusCode: 503,
+                  details: { commandDispatched: true, outcomeUnknown: true },
+                },
+              }
+            : {
+                success: true,
+                clientRequestId,
+                requestId: "new-hub-id",
+                response:
+                  kind === "batch"
+                    ? {
+                        type: "batch",
+                        success: true,
+                        items: ["b", "a"].map((id) => ({
+                          id,
+                          success: true,
+                          result: {},
+                        })),
+                      }
+                    : { type: "notification", accepted: true, acceptedCommands: 1 },
+              };
+        dispatch(
+          "agents:command_response",
+          encodePayloadFrame(payload, { requestId: "new-hub-id", compression: "none" }),
+        );
+      });
+      const result = executeConsumerCommand({
+        transport,
+        session,
+        agentId: "agent",
+        responseMode: "aggregatedJson",
+        command:
+          kind === "notification"
+            ? { jsonrpc: "2.0", method: "rpc.discover", id: null }
+            : ["a", "b"].map((id) => ({
+                jsonrpc: "2.0" as const,
+                method: "rpc.discover" as const,
+                id,
+              })),
+      });
+      if (kind === "error")
+        await expect(result).rejects.toMatchObject({
+          code: "SERVICE_UNAVAILABLE",
+          details: { commandDispatched: true, outcomeUnknown: true },
+        });
+      else
+        await expect(result).resolves.toMatchObject({
+          requestId: "new-hub-id",
+          notification: kind === "notification",
+        });
+    },
+  );
+
   it("supports notification responses for id:null commands", async () => {
     const result = await executeConsumerCommand({
       transport: new NotificationConsumerTransport(),
       session,
       agentId: "agent-1",
-      command: buildConsumerSocketCapabilityProbeCommand(),
+      command: { jsonrpc: "2.0", method: "rpc.discover", id: null },
       responseMode: "aggregatedJson",
       timeoutMs: 5000,
       payloadFrameCompression: "default",
