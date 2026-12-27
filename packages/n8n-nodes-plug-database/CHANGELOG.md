@@ -1,5 +1,12 @@
 # n8n-nodes-plug-database
 
+## 3.9.5
+
+### Patch Changes
+
+- 0cd39bb: Correlate Socket discovery and batch replies across Hub versions, prevent SQL replay after ambiguous service failures, preserve cancellation tokens and validate legacy RPC metadata, pagination and payload limits before dispatch.
+- 1d67559: Remove the runtime dependency on jose for JWT inspection and share native image processing between barcode and image tools. Preserve decoding errors and barcode rotation and threshold retries.
+
 ## 3.9.4
 
 ### Patch Changes
