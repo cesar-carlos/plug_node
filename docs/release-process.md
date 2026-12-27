@@ -125,6 +125,12 @@ Review the reported rule before changing behavior.
   the shared fields from the strict [schema inspection contract](../shared/contracts/sqlOperation/schema.ts).
   Keep the two requests distinct and check both [identity and field limits](../tests/internal/sqlExtensions.test.ts).
   The runtime still requires the pinned Zod 4 alias.
+- [SQL operation results](../shared/contracts/sqlOperation/params.ts) share only
+  `operationId` and `fingerprint` with requests. [Action I/O receipts](../shared/contracts/actionIo/execution.ts)
+  reuse only `execution_id`, `message_id` and `sequence`. Keep credentials and
+  request context out of these strict results. The [SQL client](../shared/contracts/sqlOperation/client.ts)
+  and [Action I/O response guard](../shared/contracts/actionIo/results.ts) select
+  the schema by method and check correlation before accepting the response.
 - Keep the PDF executable check before fallback launch. Playwright prepares
   temporary profile and artifact directories even for missing executables.
 - Keep `require-node-api-error` enabled for every file under `nodes/`. Socket

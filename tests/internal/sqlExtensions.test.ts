@@ -109,6 +109,40 @@ describe("SQL source discovery and schema inspection", () => {
 });
 
 describe("SQL extension lifecycle", () => {
+  it.each(["sql.operation.execute", "sql.operation.get", "sql.operation.cancel"])(
+    "should check %s result identity without admitting request-only fields",
+    async (method) => {
+      const request = method === "sql.operation.execute" ? plan : reference;
+      const result = {
+        operationId: reference.operationId,
+        fingerprint: reference.fingerprint,
+        executionId: "e",
+        state: "concluida",
+        directlyAffectedRows: 0,
+        updatedAt: "2026-01-01T00:00:00Z",
+      };
+      const call = (extra: Record<string, unknown>) =>
+        callSqlExtension(
+          async ({ id }) => ({ jsonrpc: "2.0", id, result: { ...result, ...extra } }),
+          method,
+          request,
+          "fixture",
+        );
+      await expect(call({})).resolves.toEqual(result);
+      for (const extra of [
+        { operationId: "bad" },
+        { fingerprint: "A".repeat(64) },
+        { database: reference.database },
+        { sourcePhysicalId: reference.sourcePhysicalId },
+        { client_token: "fixture" },
+        { failureCode: "SQL_OPERATION_TIMEOUT" },
+      ])
+        await expect(call(extra)).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+      await expect(call({ fingerprint: "c".repeat(64) })).rejects.toMatchObject({
+        code: "RESULT_IDENTITY_MISMATCH",
+      });
+    },
+  );
   it("should enforce the Hub's 64 KiB serialized health parameters before dispatch", async () => {
     const send = vi.fn(async () => {
       throw new Error("fixture boundary reached");

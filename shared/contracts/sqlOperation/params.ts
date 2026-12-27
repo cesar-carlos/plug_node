@@ -58,10 +58,11 @@ const step = z.strictObject({
   affectedRows: range.refine((r) => r.max > 0, "Write bound must be positive").optional(),
   expectedRows: range.optional(),
 });
+const clientToken = z.string().min(1).max(65536);
 const carrier = {
-  client_token: z.string().min(1).max(65536).optional(),
-  clientToken: z.string().min(1).max(65536).optional(),
-  auth: z.string().min(1).max(65536).optional(),
+  client_token: clientToken.optional(),
+  clientToken: clientToken.optional(),
+  auth: clientToken.optional(),
 };
 export const sqlOperationReferenceParamsSchema = z.strictObject({
   contractVersion: z.literal(1),
@@ -156,3 +157,67 @@ export const sqlOperationExecuteParamsSchema = sqlOperationReferenceParamsSchema
     if (Buffer.byteLength(JSON.stringify(command), "utf8") > 2097152)
       ctx.addIssue({ code: "custom", message: "Operation payload byte limit exceeded" });
   });
+
+// Only the durable identity is echoed. Keep request credentials out of the strict result.
+export const sqlOperationResultSchema: z.ZodType = sqlOperationReferenceParamsSchema
+  .pick({ operationId: true, fingerprint: true })
+  .extend({
+    executionId: z.string(),
+    state: z.enum([
+      "executando",
+      "cancelamento_solicitado",
+      "concluida",
+      "rollback_confirmado",
+      "resultado_desconhecido",
+      "cancelada",
+    ]),
+    directlyAffectedRows: z.number().int().min(0).nullable(),
+    updatedAt: z.iso.datetime({ offset: true }),
+    completedAt: z.iso.datetime({ offset: true }).nullable().optional(),
+    failureCode: z
+      .enum([
+        "SOURCE_IDENTITY_MISMATCH",
+        "SOURCE_STRUCTURE_MISMATCH",
+        "SQL_OPERATION_CONDITION_FAILED",
+        "SQL_OPERATION_ROW_LIMIT",
+        "SQL_OPERATION_ROW_COUNT_UNKNOWN",
+        "SQL_OPERATION_OUTPUT_INVALID",
+        "SQL_OPERATION_AUTHORIZATION_CHANGED",
+        "SQL_OPERATION_AUTHORIZATION_DENIED",
+        "SQL_OPERATION_CANCELLED",
+        "SQL_OPERATION_NATIVE_FAILED",
+        "SQL_OPERATION_TIMEOUT",
+        "SQL_OPERATION_INTERRUPTED",
+        "SQL_OPERATION_FAILED",
+      ])
+      .optional(),
+  })
+  .refine(
+    (v) =>
+      !v.failureCode ||
+      ["cancelada", "rollback_confirmado", "resultado_desconhecido"].includes(v.state),
+  );
+
+export const agentHealthContract: { params: z.ZodType; result: z.ZodType } = {
+  params: z.strictObject({ client_token: clientToken }),
+  result: z
+    .object({
+      status: z.enum(["healthy", "degraded"]),
+      timestamp: z.iso.datetime({ offset: true }),
+      version: z.string(),
+      pool: z.object({ size: z.number().int().min(0) }).passthrough(),
+      sql_queue: z.object({ enabled: z.boolean() }).passthrough(),
+      queries: z
+        .object({
+          total: z.number().int().min(0),
+          errors: z.number().int().min(0),
+          success_rate: z.number(),
+          avg_latency_ms: z.number(),
+          p95_latency_ms: z.number(),
+          p99_latency_ms: z.number(),
+        })
+        .passthrough(),
+      uptime_seconds: z.number().int().min(0),
+    })
+    .passthrough(),
+};

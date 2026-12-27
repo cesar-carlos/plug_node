@@ -10,6 +10,52 @@ import { isValidActionIoResponse } from "../../packages/n8n-nodes-plug-database/
 describe("I/O request/result correlation", () => {
   const run = fixtures.cases.find((c) => c.name === "faithful terminal duplicate")!
     .payload as Record<string, unknown>;
+  it("should allow skipped executions without accepting skipped cancellations", () => {
+    const execution = { ...run, status: "skipped" };
+    expect(isValidActionIoResponse("agent.action.run", { result: execution })).toBe(true);
+    expect(
+      isValidActionIoResponse("agent.action.cancel", {
+        result: {
+          cancelled: false,
+          execution_id: run.execution_id,
+          status: execution.status,
+          reason: "cancel_requested",
+          execution,
+        },
+      }),
+    ).toBe(false);
+  });
+
+  it.each(["sendInput", "closeInput", "getInputStatus"])(
+    "should keep credentials and input fields out of %s receipts",
+    (method) => {
+      const receipt = {
+        execution_id: "e",
+        message_id: "m",
+        sequence: 0,
+        state: "written",
+        confirmed_bytes: 0,
+        next_input_sequence: 1,
+        stdin_state: "open",
+      };
+      const accepts = (extra: Record<string, unknown>) =>
+        isValidActionIoResponse(`agent.action.${method}`, {
+          result: { ...receipt, ...extra },
+        });
+      expect(accepts({})).toBe(true);
+      for (const field of [
+        "client_token",
+        "clientToken",
+        "auth",
+        "trace_id",
+        "requested_by",
+        "data_base64",
+      ])
+        expect(accepts({ [field]: "AAAA" })).toBe(false);
+      expect(accepts({ sequence: -1 })).toBe(false);
+      expect(accepts({ stdin_state: "unknown" })).toBe(false);
+    },
+  );
   it("rejects a missing journal sequence at the page boundary or inside a page", () => {
     const page = (sequences: number[]) => ({
       events: sequences.map((sequence) => ({ sequence })),

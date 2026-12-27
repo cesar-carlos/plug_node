@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { HUB_METADATA_PARAMS_MAX_BYTES } from "../api";
-import { z } from "zod4";
+import type { z } from "zod4";
 import {
   ActionIoError,
   dispatchEncodedCommand,
@@ -8,6 +8,8 @@ import {
 } from "../actionIo/client";
 import { actionIoErrorDetails } from "../actionIo/errorDetails";
 import {
+  agentHealthContract,
+  sqlOperationResultSchema,
   sqlOperationExecuteParamsSchema,
   sqlOperationReferenceParamsSchema,
 } from "./params";
@@ -15,80 +17,19 @@ import { sourceDiscoveryParamsSchema, sourceDiscoveryResultSchema } from "./sour
 import { sourceSchemaParamsSchema, sourceSchemaResultSchema } from "./schema";
 import { isRecord } from "../../utils/json";
 
-const resultSchema = z
-  .strictObject({
-    operationId: z.uuid(),
-    fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
-    executionId: z.string(),
-    state: z.enum([
-      "executando",
-      "cancelamento_solicitado",
-      "concluida",
-      "rollback_confirmado",
-      "resultado_desconhecido",
-      "cancelada",
-    ]),
-    directlyAffectedRows: z.number().int().min(0).nullable(),
-    updatedAt: z.iso.datetime({ offset: true }),
-    completedAt: z.iso.datetime({ offset: true }).nullable().optional(),
-    failureCode: z
-      .enum([
-        "SOURCE_IDENTITY_MISMATCH",
-        "SOURCE_STRUCTURE_MISMATCH",
-        "SQL_OPERATION_CONDITION_FAILED",
-        "SQL_OPERATION_ROW_LIMIT",
-        "SQL_OPERATION_ROW_COUNT_UNKNOWN",
-        "SQL_OPERATION_OUTPUT_INVALID",
-        "SQL_OPERATION_AUTHORIZATION_CHANGED",
-        "SQL_OPERATION_AUTHORIZATION_DENIED",
-        "SQL_OPERATION_CANCELLED",
-        "SQL_OPERATION_NATIVE_FAILED",
-        "SQL_OPERATION_TIMEOUT",
-        "SQL_OPERATION_INTERRUPTED",
-        "SQL_OPERATION_FAILED",
-      ])
-      .optional(),
-  })
-  .refine(
-    (v) =>
-      !v.failureCode ||
-      ["cancelada", "rollback_confirmado", "resultado_desconhecido"].includes(v.state),
-  );
 const methods: Record<string, { params: z.ZodType; result: z.ZodType }> = {
-  "agent.getHealth": {
-    params: z.strictObject({ client_token: z.string().min(1).max(65536) }),
-    result: z
-      .object({
-        status: z.enum(["healthy", "degraded"]),
-        timestamp: z.iso.datetime({ offset: true }),
-        version: z.string(),
-        pool: z.object({ size: z.number().int().min(0) }).passthrough(),
-        sql_queue: z.object({ enabled: z.boolean() }).passthrough(),
-        queries: z
-          .object({
-            total: z.number().int().min(0),
-            errors: z.number().int().min(0),
-            success_rate: z.number(),
-            avg_latency_ms: z.number(),
-            p95_latency_ms: z.number(),
-            p99_latency_ms: z.number(),
-          })
-          .passthrough(),
-        uptime_seconds: z.number().int().min(0),
-      })
-      .passthrough(),
-  },
+  "agent.getHealth": agentHealthContract,
   "sql.operation.execute": {
     params: sqlOperationExecuteParamsSchema,
-    result: resultSchema,
+    result: sqlOperationResultSchema,
   },
   "sql.operation.get": {
     params: sqlOperationReferenceParamsSchema,
-    result: resultSchema,
+    result: sqlOperationResultSchema,
   },
   "sql.operation.cancel": {
     params: sqlOperationReferenceParamsSchema,
-    result: resultSchema,
+    result: sqlOperationResultSchema,
   },
   "sql.describeSource": {
     params: sourceDiscoveryParamsSchema,
