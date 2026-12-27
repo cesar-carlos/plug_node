@@ -1,5 +1,11 @@
 # n8n-nodes-plug-database
 
+## 3.10.0
+
+### Minor Changes
+
+- 9473c3b: Add Describe Query and opt-in read-only SQL execution with independent Hub negotiation and single dispatch. Preserve reported column metadata on aggregated output and support fixed read-only settings for SQL capabilities in MCP Server.
+
 ## 3.9.8
 
 ### Patch Changes
