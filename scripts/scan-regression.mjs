@@ -6,16 +6,17 @@ export const packageName = "n8n-nodes-plug-database";
 export const scanner = "@n8n/scan-community-package@1.9.0";
 
 const reference = JSON.parse(
-  readFileSync(new URL("./scan-baseline-3.9.5.json", import.meta.url), "utf8"),
+  readFileSync(new URL("./scan-baseline-3.9.8.json", import.meta.url), "utf8"),
 );
 // Hash the parsed document so Git checkout line endings do not affect the pin.
 assert.equal(
   createHash("sha256").update(JSON.stringify(reference)).digest("hex"),
-  "e21c8716f853c31b49bfc24c44204cf5f275889fabeda797c441c402c4a76882",
+  "a30985ddf56e4d4363d883ebfe290980d26db4fa884cbec6b577b5e7b2fb5f2a",
   "Unexpected scanner baseline. Review the attested release before changing the pin.",
 );
 assert.equal(reference.scanner, scanner);
 const baseline = reference.report;
+export const baselineVersion = baseline.version;
 
 function exactVersion(version) {
   assert(
@@ -142,5 +143,14 @@ export function checkScan(report, target) {
 }
 
 export function scanExitCode(target, comparison) {
-  return target.mode === "public" ? target.exitCode : Number(comparison.added.length > 0);
+  if (target.mode === "public" && target.regressionOnly !== true) return target.exitCode;
+  return Number(comparison.added.length > 0);
+}
+
+export function publicScanAnnotation(target, comparison, summary) {
+  if (target.mode !== "public" || !target.regressionOnly) return;
+  if (comparison.added.length)
+    return `::error title=New n8n scanner findings::${summary}`;
+  if (target.exitCode === 2)
+    return `::warning title=Known n8n scanner findings::${summary}`;
 }

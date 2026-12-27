@@ -2,10 +2,10 @@
   "scanner": "@n8n/scan-community-package@1.9.0",
   "report": {
     "package": "n8n-nodes-plug-database",
-    "version": "3.9.5",
+    "version": "3.9.8",
     "status": "failed",
     "check": "eslint",
-    "message": "ESLint violations found: 3 in the source, 30 in the package",
+    "message": "ESLint violations found: 3 in the source, 26 in the package",
     "findings": [
       {
         "file": "package.json",
@@ -185,15 +185,7 @@
       },
       {
         "file": "dist/generated/shared/utils/timers.js",
-        "line": 7,
-        "column": 19,
-        "rule": "@n8n/community-nodes/no-restricted-globals",
-        "message": "Use of restricted global 'setTimeout' is not allowed. Use the 'sleep' helper from 'n8n-workflow' instead.",
-        "origin": "package"
-      },
-      {
-        "file": "dist/generated/shared/utils/timers.js",
-        "line": 10,
+        "line": 9,
         "column": 18,
         "rule": "@n8n/community-nodes/no-restricted-globals",
         "message": "Use of restricted global 'clearTimeout' is not allowed. Use 'sleepWithAbort' from 'n8n-workflow' with an AbortSignal instead.",
@@ -201,18 +193,18 @@
       },
       {
         "file": "dist/generated/shared/utils/timers.js",
-        "line": 14,
-        "column": 19,
+        "line": 12,
+        "column": 24,
         "rule": "@n8n/community-nodes/no-restricted-globals",
-        "message": "Use of restricted global 'setInterval' is not allowed",
+        "message": "Use of restricted global 'setTimeout' is not allowed. Use the 'sleep' helper from 'n8n-workflow' instead.",
         "origin": "package"
       },
       {
         "file": "dist/generated/shared/utils/timers.js",
-        "line": 17,
-        "column": 18,
+        "line": 15,
+        "column": 24,
         "rule": "@n8n/community-nodes/no-restricted-globals",
-        "message": "Use of restricted global 'clearInterval' is not allowed",
+        "message": "Use of restricted global 'setInterval' is not allowed",
         "origin": "package"
       },
       {
@@ -226,22 +218,6 @@
       {
         "file": "dist/generated/shared/contracts/actionIo/params.js",
         "line": 4,
-        "column": 16,
-        "rule": "@n8n/community-nodes/no-restricted-imports",
-        "message": "Require of 'zod4' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
-        "origin": "package"
-      },
-      {
-        "file": "dist/generated/shared/contracts/actionIo/results.js",
-        "line": 8,
-        "column": 16,
-        "rule": "@n8n/community-nodes/no-restricted-imports",
-        "message": "Require of 'zod4' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
-        "origin": "package"
-      },
-      {
-        "file": "dist/generated/shared/contracts/sqlOperation/client.js",
-        "line": 6,
         "column": 16,
         "rule": "@n8n/community-nodes/no-restricted-imports",
         "message": "Require of 'zod4' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
@@ -262,14 +238,6 @@
         "rule": "@n8n/community-nodes/no-restricted-imports",
         "message": "Require of 'zod4' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
         "origin": "package"
-      },
-      {
-        "file": "dist/generated/shared/contracts/sqlOperation/source.js",
-        "line": 4,
-        "column": 16,
-        "rule": "@n8n/community-nodes/no-restricted-imports",
-        "message": "Require of 'zod4' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
-        "origin": "package"
       }
     ],
     "warnings": [],
@@ -277,7 +245,7 @@
     "source": {
       "owner": "cesar-carlos",
       "repo": "plug_node",
-      "gitCommit": "650e00bd81b6e0280acb19c3ea7900c58c8e3752"
+      "gitCommit": "281166ed108003e3e8a8d85e477f6235353ae3b5"
     }
   }
 }

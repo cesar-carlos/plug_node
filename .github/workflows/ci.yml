@@ -142,7 +142,7 @@ jobs:
       - name: Validate npm tarballs
         run: npm run pack:check
 
-      - name: Check scanner regressions against 3.9.5
+      - name: Check scanner regressions against 3.9.8
         run: npm run scan:regression
 
       - name: Save local scanner evidence

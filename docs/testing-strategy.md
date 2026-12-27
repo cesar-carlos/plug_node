@@ -15,8 +15,12 @@ Find the affected operation in the [implementation index](./implementation-index
 `npm test` runs both root and package suites. Their counts overlap. Report each run separately and identify skips. Use the [local quality gates](#local-quality-gates) before handoff.
 
 For scanner changes, run `npm run test:root -- tests/internal/scanRegression.test.ts`
-and `npm run scan:regression`. The [scanner guide](./release-process.md#public-scanner-and-self-hosted-runtime)
-explains the baseline, CI evidence and the independent public scan.
+and `npm run scan:regression`. To exercise the published package, set
+`SCAN_EVENT=workflow_dispatch` and `SCAN_INPUT=3.9.8` for
+`npm run scan:public -- --regression`. Expect a warning and exit 0.
+Repeat with `SCAN_INPUT=3.9.5` to check that four additions block the run.
+The [scanner guide](./release-process.md#public-scanner-and-self-hosted-runtime)
+explains the baseline, CI evidence and strict public scan.
 
 ## Native TypeScript and dependency compatibility
 

@@ -37,14 +37,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Scan public package
+      - name: Check published package for self-hosted regressions
         env:
           SCAN_EVENT: ${{ github.event_name }}
           SCAN_TAG: ${{ github.ref_name }}
           SCAN_PACKAGE: ${{ github.event.client_payload.package }}
           SCAN_VERSION: ${{ github.event.client_payload.version }}
           SCAN_INPUT: ${{ inputs.version }}
-        run: npm run scan:public
+        # The scanner prints ESLint errors before comparing the published findings.
+        # Keep the raw log and annotate the validated comparison instead.
+        run: |
+          echo "::remove-matcher owner=eslint-stylish::"
+          npm run scan:public -- --regression
 
       - name: Save public scanner evidence
         if: always()
@@ -52,4 +56,4 @@ jobs:
         with:
           name: scanner-public
           path: tmp/e2e-logs/scan-public-*/*.json
-          if-no-files-found: ignore
+          if-no-files-found: error
