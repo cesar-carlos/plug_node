@@ -118,7 +118,15 @@ Review the reported rule before changing behavior.
 - Keep [host settings](../shared/utils/plugSettings.ts) scoped to named Plug
   options. Use n8n sleep for simple delays. [Socket timers](../shared/utils/timers.ts)
   need synchronous callbacks, cancellation and explicit control over which
-  background checks keep Node running.
+  background checks keep Node running. Node lets `clearTimeout` cancel both
+  kinds of timer handles. Keep [interval cancellation and deadline ordering](../tests/internal/timers.test.ts)
+  covered together when changing the timer lifecycle.
+- [Source discovery](../shared/contracts/sqlOperation/source.ts) selects only
+  the shared fields from the strict [schema inspection contract](../shared/contracts/sqlOperation/schema.ts).
+  Keep the two requests distinct and check both [identity and field limits](../tests/internal/sqlExtensions.test.ts).
+  The runtime still requires the pinned Zod 4 alias.
+- Keep the PDF executable check before fallback launch. Playwright prepares
+  temporary profile and artifact directories even for missing executables.
 - Keep `require-node-api-error` enabled for every file under `nodes/`. Socket
   adapters distinguish timeouts, connection failures and server rejections.
   Only the capability probe can choose relay fallback. Keep the original error

@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { callSqlExtension } from "../../packages/n8n-nodes-plug-database/generated/shared/contracts/sqlOperation/client";
 import { sqlOperationExecuteParamsSchema } from "../../packages/n8n-nodes-plug-database/generated/shared/contracts/sqlOperation/params";
-import { sourceSchemaParamsSchema } from "../../packages/n8n-nodes-plug-database/generated/shared/contracts/sqlOperation/schema";
+import {
+  sourceSchemaParamsSchema,
+  sourceSchemaResultSchema,
+} from "../../packages/n8n-nodes-plug-database/generated/shared/contracts/sqlOperation/schema";
+import {
+  sourceDiscoveryParamsSchema,
+  sourceDiscoveryResultSchema,
+} from "../../packages/n8n-nodes-plug-database/generated/shared/contracts/sqlOperation/source";
 import { createSocketActionIoTransport } from "../../packages/n8n-nodes-plug-database/generated/shared/socket/actionIoTransport";
 import { EventEmitter } from "node:events";
 import { createRestActionIoTransport } from "../../packages/n8n-nodes-plug-database/generated/shared/rest/actionIoTransport";
@@ -35,6 +42,72 @@ const plan = {
     },
   ],
 };
+
+describe("SQL source discovery and schema inspection", () => {
+  const request = { contractVersion: 1, database: "fixture", client_token: "fixture" };
+  const identity = { dialect: "postgres", identityHash: "b".repeat(64) };
+  const inspection = {
+    resources: [{ schema: "public", name: "sample", type: "table" }],
+    offset: 0,
+    pageSize: 1,
+    expectedSource: { version: 1, ...identity },
+  };
+
+  it.each([
+    [{ database: "d".repeat(500), client_token: "c".repeat(8192) }, true],
+    [{ database: "d".repeat(501) }, false],
+    [{ database: "db;other" }, false],
+    [{ client_token: "" }, false],
+    [{ client_token: "c".repeat(8193) }, false],
+    [{ contractVersion: 2 }, false],
+    [{ extra: "field" }, false],
+  ] as const)(
+    "should enforce the same discovery limits in both requests (case %#)",
+    (patch, valid) => {
+      const params = { ...request, ...patch };
+      expect(sourceDiscoveryParamsSchema.safeParse(params).success).toBe(valid);
+      expect(
+        sourceSchemaParamsSchema.safeParse({ ...params, ...inspection }).success,
+      ).toBe(valid);
+    },
+  );
+
+  it("should keep inspection fields out of discovery and require them on inspection", () => {
+    expect(
+      sourceDiscoveryParamsSchema.safeParse({ ...request, ...inspection }).success,
+    ).toBe(false);
+    expect(sourceSchemaParamsSchema.safeParse(request).success).toBe(false);
+  });
+
+  it("should apply the same identity checks to standalone and nested results", () => {
+    const observedAt = "2026-01-01T00:00:00Z";
+    const source = {
+      contractVersion: 1,
+      database: "fixture",
+      ...identity,
+      identityKind: "native",
+      engineVersion: "test",
+      verifiedAt: observedAt,
+    };
+    const result = {
+      observedAt,
+      contractVersion: 1,
+      resources: [],
+      metadataPage: { offset: 0, pageSize: 1, nextOffset: null },
+    };
+    for (const [value, expected] of [
+      [source, true],
+      [{ ...source, identityHash: "short" }, false],
+      [{ ...source, dialect: "invalid" }, false],
+    ] as const) {
+      expect(sourceDiscoveryResultSchema.safeParse(value).success).toBe(expected);
+      expect(
+        sourceSchemaResultSchema.safeParse({ ...result, identity: value }).success,
+      ).toBe(expected);
+    }
+  });
+});
+
 describe("SQL extension lifecycle", () => {
   it("should enforce the Hub's 64 KiB serialized health parameters before dispatch", async () => {
     const send = vi.fn(async () => {

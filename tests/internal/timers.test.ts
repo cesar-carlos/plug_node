@@ -41,6 +41,23 @@ describe("Socket timer lifecycle", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("should stop a periodic check from inside its callback without cancelling a deadline", () => {
+    const order: string[] = [];
+    const stop = startPeriodicCheck(
+      () => {
+        order.push("check");
+        stop();
+      },
+      5,
+      { unref: true },
+    );
+    scheduleDeadline(() => order.push("deadline"), 20);
+    vi.advanceTimersByTime(30);
+    stop();
+    expect(order).toEqual(["check", "deadline"]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("should unref only background probes and idle checks", () => {
     const timeout = vi.spyOn(globalThis, "setTimeout");
     const interval = vi.spyOn(globalThis, "setInterval");

@@ -1,5 +1,11 @@
 export type CancelTimer = () => void;
 
+function manageTimer(timer: NodeJS.Timeout, unref?: boolean): CancelTimer {
+  if (unref) timer.unref?.();
+  // Node shares Timeout handles and cancellation for one-shot and repeating timers.
+  return () => clearTimeout(timer);
+}
+
 // Socket deadlines must fire in the timer callback, before a later response
 // can settle the same request. Background checks must not keep Node alive.
 export function scheduleDeadline(
@@ -7,9 +13,7 @@ export function scheduleDeadline(
   delayMs: number,
   options?: { readonly unref?: boolean },
 ): CancelTimer {
-  const timer = setTimeout(onTimeout, delayMs);
-  if (options?.unref) timer.unref?.();
-  return () => clearTimeout(timer);
+  return manageTimer(setTimeout(onTimeout, delayMs), options?.unref);
 }
 
 export function startPeriodicCheck(
@@ -17,7 +21,5 @@ export function startPeriodicCheck(
   intervalMs: number,
   options?: { readonly unref?: boolean },
 ): CancelTimer {
-  const timer = setInterval(check, intervalMs);
-  if (options?.unref) timer.unref?.();
-  return () => clearInterval(timer);
+  return manageTimer(setInterval(check, intervalMs), options?.unref);
 }

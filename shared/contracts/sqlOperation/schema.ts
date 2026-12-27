@@ -1,8 +1,18 @@
 import { z } from "zod4";
-import {
-  sourceDiscoveryResultSchema as sourceDiscoverySchema,
-  expectedSourceSchema,
-} from "./source";
+
+const sourceIdentity = {
+  dialect: z.enum(["postgres", "mssql", "sybase"]),
+  identityHash: z.string().regex(/^[a-f0-9]{64}$/),
+};
+
+const observedSource = z.strictObject({
+  contractVersion: z.literal(1),
+  database: z.string().min(1).max(500),
+  ...sourceIdentity,
+  identityKind: z.enum(["native", "provisioned", "locator"]),
+  engineVersion: z.string().max(200),
+  verifiedAt: z.string().datetime({ offset: true }),
+});
 
 const identifier = z
   .string()
@@ -46,7 +56,7 @@ export const constraintForeignSchema = constraintKeySchema.extend({
 });
 export const sourceSchemaResultSchema = z.strictObject({
   contractVersion: z.literal(1),
-  identity: sourceDiscoverySchema,
+  identity: observedSource,
   observedAt: z.iso.datetime({ offset: true }),
   resources: z
     .array(
@@ -93,7 +103,7 @@ export const sourceSchemaParamsSchema = schemaInspectionSchema.extend({
     .max(500)
     .regex(/^[^;{}\r\n\0]+$/),
   client_token: z.string().min(1).max(8192),
-  expectedSource: expectedSourceSchema,
+  expectedSource: z.strictObject({ version: z.literal(1), ...sourceIdentity }),
 });
 
 export const expectedStructureSchema = z.strictObject({
