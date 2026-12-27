@@ -6,6 +6,35 @@ Follow [performance.mdc](../.cursor/rules/performance.mdc) and the [regression p
 
 An optimization is validated only when behavioral checks also pass, including affected transport contracts, limits, cancellation, ordering and compatibility. Do not put unstable wall-clock assertions into ordinary regression tests or adjust baselines merely to hide regressions. If a gain is within measurement noise, report it as inconclusive. The dated results below describe their specific workloads; they do not prove current live-server performance.
 
+## Node startup and item processing
+
+Plug Database and MCP Server import the Tools executor when a tool is selected. Workflows using only SQL avoid loading image, barcode and document implementations. The first tool invocation pays the deferred import cost. The installed-package smoke test checks discovery and execution on both supported host profiles.
+
+The sequential utility executor keeps one compiled JSONata expression or JSON Schema validator per execution. A match requires identical text or a boolean schema. Mutable schema objects are compiled per item to preserve edits. Validation errors containing references to a cached schema are copied before returning them. Every item still evaluates its own input. No input, credential or result cache is shared between executions.
+
+Guided SQL masks comments and literals once for named bindings and mutation checks. A concurrency ceiling of one skips the read-only classification pass. A higher ceiling still requires every item to qualify. Socket `chunkItems` builds common metadata once when requested and gives each chunk its own metadata and transport objects.
+
+### Reproduction
+
+Build the baseline with `npm run build` and copy `packages/n8n-nodes-plug-database/dist` to a fresh `tmp/perf397-base/dist` under the same workspace. Build the candidate with the same dependencies. Run `node scripts/benchmark-node-execution.mjs tmp/perf397-base/dist` from the root. Save the JSON output under `tmp/e2e-logs/`. The script uses isolated local fixtures without network, Hub or database calls.
+
+The following medians compare 3.9.7 (`e9ce4dc`) with the optimized build on Windows, Intel Core Ultra 7 155H, Node 24.18.0 and npm 12.2.1. Startup uses seven alternating process pairs with `n8n-workflow` preloaded. Item workloads use three alternating process pairs with one warm-up and seven measured batches per process. Each process reports its median. The parent reports the median across processes. Times cover only the named operations.
+
+| Workload                                                                         |     3.9.7 | Optimized |
+| -------------------------------------------------------------------------------- | --------: | --------: |
+| Load and construct Plug Database                                                 | 477.37 ms | 164.93 ms |
+| RSS increase at construction                                                     | 51.49 MiB | 24.30 MiB |
+| First Tools call after loading Plug Database and MCP Server                      |   0.65 ms | 278.05 ms |
+| Combined startup of both nodes and first Tools call                              | 484.20 ms | 446.73 ms |
+| 50 validations with one text schema and 25 invalid dates                         | 170.14 ms |   5.03 ms |
+| 1,000 JSONata sums over two values each                                          |  48.51 ms |   5.72 ms |
+| 1,000 guided validations of a 7,746-byte SQL statement with 128 CASE expressions | 168.01 ms |  89.94 ms |
+| Serial preflight for 1,000 items with 8 KiB comments                             |   3.28 ms |  <0.01 ms |
+| 200 relay outputs of 512 chunks with metadata                                    |  13.98 ms |   4.51 ms |
+| Same chunk workload without metadata                                             |  14.28 ms |   0.88 ms |
+
+The preflight measurement averages ten decisions per batch and excludes command execution. The four-way preflight control varied in both directions across runs. Short SQL and combined startup timings also varied. No consistent gain is assumed for these controls. RSS is a snapshot, not a sustained memory measurement. The benchmark does not estimate end-to-end workflow latency.
+
 ## Dependency refresh — 2026-10-30
 
 Stable npm registry metadata was checked for every direct dependency. Updated versions include CLI 0.54.6, ESLint 10.14.0, n8n-workflow 2.45.4 (`stable`; its `latest` tag still points to 2.16.0), Vitest/coverage 5.0.5, dependency-cruiser 18.7.0, dotenv 18.0.9, Playwright/Chromium 1.64.1, jose 6.2.14, marked 18.1.2, to-words 7.4.1, Zod 4 alias 4.6.7, Prettier 3.9.10, release-it 21.1.2, Node 24 types 24.19.2, and npm 12.2.1. Libraries already at their newest stable version retain their pins.

@@ -44,7 +44,9 @@ const readTransportExecutionMetrics = (
   return Object.keys(transport).length > 0 ? transport : undefined;
 };
 
-const toMetadata = (result: PlugCommandTransportResult): JsonObject => {
+const toMetadata = (
+  result: PlugCommandTransportResult,
+): JsonObject & { transport?: JsonObject } => {
   const transportMetrics = readTransportExecutionMetrics(result);
 
   return {
@@ -266,12 +268,17 @@ export const buildNodeOutputItems = (
   }
 
   if (responseMode === "chunkItems" && result.channel === "socket") {
-    return result.chunkPayloads.map((chunkPayload, index) => ({
-      ...withOptionalMetadata(includeMetadata, {
-        ...toMetadata(result),
-        chunkIndex: index,
-      }),
-      chunk: chunkPayload,
+    if (!includeMetadata || result.chunkPayloads.length === 0) {
+      return result.chunkPayloads.map((chunk) => ({ chunk }));
+    }
+    const metadata = toMetadata(result);
+    return result.chunkPayloads.map((chunk, chunkIndex) => ({
+      __plug: {
+        ...metadata,
+        ...(metadata.transport ? { transport: { ...metadata.transport } } : {}),
+        chunkIndex,
+      },
+      chunk,
     }));
   }
 

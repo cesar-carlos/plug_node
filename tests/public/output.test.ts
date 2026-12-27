@@ -6,9 +6,54 @@ import {
   toNodeFacingError,
 } from "../../packages/n8n-nodes-plug-database/generated/shared/output/errorOutput";
 import { buildNodeOutputItems } from "../../packages/n8n-nodes-plug-database/generated/shared/output/nodeOutput";
-import type { PlugCommandTransportResult } from "../../packages/n8n-nodes-plug-database/generated/shared/contracts/api";
+import type {
+  JsonObject,
+  PlugCommandTransportResult,
+} from "../../packages/n8n-nodes-plug-database/generated/shared/contracts/api";
 
 describe("buildNodeOutputItems", () => {
+  it.each(["agentsCommand", "relay"] as const)(
+    "should skip hidden %s metrics and keep chunk metadata independent",
+    (socketMode) => {
+      let reads = 0;
+      const result: PlugCommandTransportResult = {
+        channel: "socket",
+        socketMode,
+        agentId: "fixture",
+        requestId: "request",
+        notification: false,
+        rawResponsePayload: {},
+        rawChunkFrames: [],
+        response: { type: "raw", success: false, payload: {} },
+        chunkPayloads: [{ rows: [1] }, { rows: [2] }],
+        executionMetrics: {
+          get attemptCount() {
+            reads++;
+            return 2;
+          },
+        },
+      };
+      expect(buildNodeOutputItems(result, "chunkItems", false)).toEqual([
+        { chunk: { rows: [1] } },
+        { chunk: { rows: [2] } },
+      ]);
+      expect(reads).toBe(0);
+      const [first, second] = buildNodeOutputItems(result, "chunkItems");
+      expect(first.__plug).toMatchObject({
+        chunkIndex: 0,
+        transport: { attemptCount: 2 },
+      });
+      expect(second.__plug).toMatchObject({
+        chunkIndex: 1,
+        transport: { attemptCount: 2 },
+      });
+      expect(first.__plug).not.toBe(second.__plug);
+      expect((first.__plug as JsonObject).transport).not.toBe(
+        (second.__plug as JsonObject).transport,
+      );
+      expect(reads).toBeLessThanOrEqual(2);
+    },
+  );
   it.each([
     "aggregatedJson",
     "aggregatedSingleItem",

@@ -236,26 +236,31 @@ export const isSqlInputItemParallelismSafe = (
   }
 };
 
-export const resolvePlugSqlInputItemParallelism = (
-  context: IExecuteFunctions,
-  sourceItems: readonly INodeExecutionData[],
-): number => {
-  const useEmptyInput = sourceItems.length === 0;
-  const itemCount = useEmptyInput ? 1 : sourceItems.length;
-  const allowParallel = isSqlInputItemParallelismSafe(context, itemCount);
-  if (!allowParallel) return 1;
+const configuredParallelism = (context: IExecuteFunctions, itemCount: number): number => {
   const operation = context.getNodeParameter("operation", 0) as string;
   const optionsCollection = sqlOptionsCollectionForOperation(operation);
   const options =
     optionsCollection === undefined ? {} : toCollection(context, optionsCollection, 0);
   const explicitValue = toOptionalPositiveNumber(options.maxParallelInputItems);
-  const maxParallelExplicit = "maxParallelInputItems" in options;
   const hintsEnabled = toOptionalBoolean(options.autoPerformanceHints) ?? true;
 
-  return resolveMaxParallelInputItems(
-    allowParallel,
-    maxParallelExplicit ? explicitValue : undefined,
-    hintsEnabled,
-    itemCount,
-  );
+  return resolveMaxParallelInputItems(true, explicitValue, hintsEnabled, itemCount);
+};
+
+export const resolvePlugSqlInputItemParallelism = (
+  context: IExecuteFunctions,
+  sourceItems: readonly INodeExecutionData[],
+): number => {
+  const itemCount = sourceItems.length;
+  if (itemCount <= 1) return 1;
+  let limit: number;
+  try {
+    limit = configuredParallelism(context, itemCount);
+  } catch (error) {
+    // Unsafe batches previously deferred parameter errors to per-item execution.
+    if (!isSqlInputItemParallelismSafe(context, itemCount)) return 1;
+    throw error;
+  }
+  if (limit <= 1) return 1;
+  return isSqlInputItemParallelismSafe(context, itemCount) ? limit : 1;
 };

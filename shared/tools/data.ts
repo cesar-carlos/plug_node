@@ -17,17 +17,21 @@ export interface RegexExtraction {
   }>;
 }
 
-export const transformJson = async (
-  input: unknown,
+export const compileJsonTransform = (
   expressionText: unknown,
-): Promise<unknown> => {
+): ((input: unknown) => Promise<unknown>) => {
   if (typeof expressionText !== "string" || expressionText.trim() === "") {
     throw new PlugValidationError("JSONata Expression must be a non-empty string");
   }
 
   const expression = jsonata(expressionText);
-  return expression.evaluate(input);
+  return (input) => expression.evaluate(input);
 };
+
+export const transformJson = async (
+  input: unknown,
+  expressionText: unknown,
+): Promise<unknown> => compileJsonTransform(expressionText)(input);
 
 // Papa Parse reports row-shape mismatches (FieldMismatch) as non-fatal errors:
 // they indicate a row had more or fewer fields than the header. These should
@@ -129,10 +133,11 @@ export const extractRegexFields = (
   };
 };
 
-export const validateJsonSchema = (
-  data: unknown,
+type SchemaValidation = { valid: boolean; errors: unknown[] };
+
+export const compileJsonSchema = (
   schemaValue: unknown,
-): { valid: boolean; errors: unknown[] } => {
+): ((data: unknown) => SchemaValidation) => {
   const schema =
     typeof schemaValue === "string"
       ? parseJsonText(schemaValue, "JSON Schema")
@@ -150,9 +155,16 @@ export const validateJsonSchema = (
       : (addFormats as { default: (instance: Ajv) => void }).default;
   registerFormats(ajv);
   const validate = ajv.compile(schema);
-  const valid = Boolean(validate(data));
-  return {
-    valid,
-    errors: valid ? [] : [...(validate.errors ?? [])],
+  return (data) => {
+    const valid = Boolean(validate(data));
+    return {
+      valid,
+      errors: valid ? [] : [...(validate.errors ?? [])],
+    };
   };
 };
+
+export const validateJsonSchema = (
+  data: unknown,
+  schemaValue: unknown,
+): SchemaValidation => compileJsonSchema(schemaValue)(data);

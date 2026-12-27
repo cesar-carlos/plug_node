@@ -12,7 +12,7 @@ import {
 import { base64DecodeToBuffer } from "../tools/security";
 import { executePerInputItem } from "./plugItemExecution";
 import {
-  executeUtilityOperation,
+  createUtilityHandlerForExecution,
   type UtilityOperation,
 } from "./plugToolsUtilityHandlers";
 
@@ -61,8 +61,9 @@ export const executePlugToolsUtilityNode = async (
   context: IExecuteFunctions,
   config: PlugToolsExecutionConfig,
   operation: UtilityOperation,
-): Promise<INodeExecutionData[][]> =>
-  executePerInputItem(
+): Promise<INodeExecutionData[][]> => {
+  const handler = createUtilityHandlerForExecution(operation);
+  return executePerInputItem(
     context,
     async (itemIndex, item) => {
       if (
@@ -78,7 +79,7 @@ export const executePlugToolsUtilityNode = async (
         "result",
         "Output JSON Property",
       );
-      const result = await executeUtilityOperation(context, itemIndex, operation);
+      const result = await handler(context, itemIndex);
 
       return {
         json: {
@@ -95,3 +96,4 @@ export const executePlugToolsUtilityNode = async (
         toNodeOperationError(context, error, config.nodeDisplayName, itemIndex),
     },
   );
+};

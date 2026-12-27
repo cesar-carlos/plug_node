@@ -24,6 +24,16 @@ const executionContext: PlugResolvedExecutionContext = {
 };
 
 describe("plugSqlGuidedCommands", () => {
+  it("should report a missing binding before an unsafe mutation without treating quoted WHERE as a guard", () => {
+    const sql =
+      "UPDATE inventory SET name = ' WHERE :ignored ', qty = :qty /* WHERE id = :id */";
+    const options = { fieldLabel: "SQL", requireWhereForUpdateDelete: true };
+    expect(() => validateGuidedSql(sql, {}, options)).toThrow(/:qty/);
+    expect(() => validateGuidedSql(sql, { qty: 2 }, options)).toThrow(/without WHERE/);
+    expect(() =>
+      validateGuidedSql(sql + " WHERE id = :id", { qty: 2, id: 1 }, options),
+    ).not.toThrow();
+  });
   it.each([
     "SELECT 1 -- '\nWHERE id = :id -- '",
     "SELECT 1 /* ' */ WHERE id = :id /* ' */",

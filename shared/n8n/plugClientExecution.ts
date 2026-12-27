@@ -2,7 +2,6 @@ import type { IExecuteFunctions, INodeExecutionData } from "n8n-workflow";
 
 import { PlugValidationError } from "../contracts/errors";
 import { executePlugClientAccessNode } from "./plugClientAccessExecution";
-import { executePlugToolsResource } from "./plugToolsExecution";
 import { executePlugUserAccessNode } from "./plugUserAccessExecution";
 import type { PlugClientNodeExecutionConfig } from "./plugClientExecutionTypes";
 import { executePlugSqlNode } from "./plugSqlNodeExecution";
@@ -57,13 +56,15 @@ export const executePlugClientNode = async (
         credentialName: config.credentialName,
         nodeDisplayName: config.nodeDisplayName,
       });
-    case "tools":
+    case "tools": {
+      const { executePlugToolsResource } = await import("./plugToolsExecution.js");
       return executePlugToolsResource(context, {
         credentialName: config.credentialName,
         nodeDisplayName: config.nodeDisplayName ?? "Plug Database",
         socketEventPublisher: config.toolSocketEventPublisher,
         socketEventListener: config.socketEventListener,
       });
+    }
     default: {
       const exhaustiveCheck: never = resource;
       throw new PlugValidationError(`Unsupported Plug resource: ${exhaustiveCheck}`);

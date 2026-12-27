@@ -25,6 +25,28 @@ for (const file of [...manifest.n8n.nodes, ...manifest.n8n.credentials]) {
 }
 assert.equal(manifest.n8n.nodes.length, 5);
 assert.equal(manifest.n8n.credentials.length, 7);
+const shared = path.join(packageRoot, "dist/generated/shared");
+const tools = require.resolve(path.join(shared, "n8n/plugToolsExecution.js"));
+assert.equal(require.cache[tools], undefined, "Tools loaded during node discovery");
+const { executePlugClientNode } = require(
+  path.join(shared, "n8n/plugClientExecution.js"),
+);
+const [transformed] = await executePlugClientNode(
+  {
+    getInputData: () => [{ json: { n: 1 } }, { json: { n: 2 } }],
+    getNodeParameter: (key, index, fallback) =>
+      ({ resource: "tools", operation: "transformJson", jsonataExpression: "n + 1" })[
+        key
+      ] ?? fallback,
+    continueOnFail: () => false,
+  },
+  {},
+);
+assert.deepEqual(
+  transformed.map((item) => item.json.result),
+  [2, 3],
+);
+assert.ok(require.cache[tools], "Tools missing after first execution");
 assert.equal(manifest.dependencies.zod4, "npm:zod@4.6.7");
 assert.equal(manifest.dependencies.zod, "3.25.76");
 assert.equal(manifest.dependencies.jose, undefined);

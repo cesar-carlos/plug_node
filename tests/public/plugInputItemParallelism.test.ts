@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   isSqlInputItemParallelismSafe,
@@ -10,6 +10,56 @@ import {
 import { createMockExecuteContext } from "../helpers/mockExecuteFunctions";
 
 describe("plugInputItemParallelism", () => {
+  it.each([{ maxParallelInputItems: 1 }, { autoPerformanceHints: false }])(
+    "should skip SQL classification for a serial limit %j",
+    (sqlOptions) => {
+      const context = createMockExecuteContext({
+        credentials: {
+          user: "fixture",
+          password: "fixture",
+          baseUrl: "https://fixture.invalid",
+        },
+        parameters: {
+          operation: "executeSql",
+          inputMode: "advanced",
+          sqlOptions,
+          advancedCommandJson: '{"params":{"sql":"SELECT 1"}}',
+        },
+        responses: [],
+        inputData: [{ json: {} }, { json: {} }],
+      });
+      const read = vi.spyOn(context, "getNodeParameter");
+      expect(resolvePlugSqlInputItemParallelism(context, context.getInputData())).toBe(1);
+      expect(read.mock.calls.map(([name]) => name)).not.toContain("advancedCommandJson");
+    },
+  );
+
+  it("should defer option failures to individual items for unsafe batches", () => {
+    const parameters = {
+      operation: "executeSql",
+      sql: ["SELECT 1", "DELETE FROM sample WHERE id=1"],
+      get sqlOptions(): never {
+        throw new Error("bad option expression");
+      },
+    };
+    const context = createMockExecuteContext({
+      credentials: {
+        user: "fixture",
+        password: "fixture",
+        baseUrl: "https://fixture.invalid",
+      },
+      responses: [],
+      parameters,
+      continueOnFail: true,
+      inputData: [{ json: {} }, { json: {} }],
+    });
+    expect(resolvePlugSqlInputItemParallelism(context, context.getInputData())).toBe(1);
+    parameters.sql[1] = "SELECT 2";
+    expect(() =>
+      resolvePlugSqlInputItemParallelism(context, context.getInputData()),
+    ).toThrow("bad option expression");
+  });
+
   it.each([
     {
       operation: ["discoverRpc", "executeSql"],

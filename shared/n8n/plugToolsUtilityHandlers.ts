@@ -2,12 +2,12 @@ import type { IExecuteFunctions } from "n8n-workflow";
 
 import { readBarcode } from "../tools/barcode";
 import {
+  compileJsonSchema,
+  compileJsonTransform,
   csvToJson,
   extractRegexFields,
   jsonToCsv,
   normalizeText,
-  transformJson,
-  validateJsonSchema,
 } from "../tools/data";
 import {
   addBusinessDaysValue,
@@ -140,6 +140,47 @@ const readBarcodeInput = async (
   return readBarcode(buffer);
 };
 
+// Only immutable parameter values can identify a compiled tool across items.
+// Object parameters may be mutated in place by the workflow.
+const reuseLastCompilation = <T>(
+  compile: (source: unknown) => T,
+): ((source: unknown) => T) => {
+  let last: { source: string | boolean; compiled: T } | undefined;
+  return (source) => {
+    if (last && last.source === source) return last.compiled;
+    const compiled = compile(source);
+    last =
+      typeof source === "string" || typeof source === "boolean"
+        ? { source, compiled }
+        : undefined;
+    return compiled;
+  };
+};
+
+const schemaFromParameter = (source: unknown): ReturnType<typeof compileJsonSchema> => {
+  if (typeof source !== "string") return compileJsonSchema(source);
+  const validate = compileJsonSchema(parseJsonText(source, "jsonSchema"));
+  return (data) => {
+    const result = validate(data);
+    // Ajv can expose references to the cached schema in enum and const errors.
+    return result.valid ? result : structuredClone(result);
+  };
+};
+
+const transformHandler =
+  (compile: typeof compileJsonTransform): UtilityOperationHandler =>
+  async (context, itemIndex) => {
+    const input = context.getInputData()[itemIndex]?.json ?? {};
+    return compile(context.getNodeParameter("jsonataExpression", itemIndex, "$"))(input);
+  };
+
+const schemaHandler =
+  (compile: typeof schemaFromParameter): UtilityOperationHandler =>
+  async (context, itemIndex) => {
+    const data = getJsonParameter(context, "json", itemIndex, "{}");
+    return compile(context.getNodeParameter("jsonSchema", itemIndex, "{}"))(data);
+  };
+
 export const utilityOperationHandlers: Record<UtilityOperation, UtilityOperationHandler> =
   {
     [plugToolReadBarcodeOperation]: readBarcodeInput,
@@ -152,13 +193,7 @@ export const utilityOperationHandlers: Record<UtilityOperation, UtilityOperation
         formatBrazilianDocument(context.getNodeParameter("document", itemIndex)),
       ),
     [plugToolGenerateUuidOperation]: () => Promise.resolve(generateUuid()),
-    [plugToolTransformJsonOperation]: (context, itemIndex) =>
-      Promise.resolve(
-        transformJson(
-          context.getInputData()[itemIndex]?.json ?? {},
-          context.getNodeParameter("jsonataExpression", itemIndex, "$"),
-        ),
-      ),
+    [plugToolTransformJsonOperation]: transformHandler(compileJsonTransform),
     [plugToolCsvToJsonOperation]: (context, itemIndex) =>
       Promise.resolve(csvToJson(context.getNodeParameter("csv", itemIndex), {})),
     [plugToolJsonToCsvOperation]: (context, itemIndex) =>
@@ -180,13 +215,7 @@ export const utilityOperationHandlers: Record<UtilityOperation, UtilityOperation
           context.getNodeParameter("regexFlags", itemIndex, "g"),
         ),
       ),
-    [plugToolValidateJsonSchemaOperation]: (context, itemIndex) =>
-      Promise.resolve(
-        validateJsonSchema(
-          getJsonParameter(context, "json", itemIndex, "{}"),
-          getJsonParameter(context, "jsonSchema", itemIndex, "{}"),
-        ),
-      ),
+    [plugToolValidateJsonSchemaOperation]: schemaHandler(schemaFromParameter),
     [plugToolGenerateHashOperation]: (context, itemIndex) =>
       Promise.resolve(
         generateHash(
@@ -319,6 +348,16 @@ export const utilityOperationHandlers: Record<UtilityOperation, UtilityOperation
         ),
       ),
   };
+
+export const createUtilityHandlerForExecution = (
+  operation: UtilityOperation,
+): UtilityOperationHandler => {
+  if (operation === plugToolTransformJsonOperation)
+    return transformHandler(reuseLastCompilation(compileJsonTransform));
+  if (operation === plugToolValidateJsonSchemaOperation)
+    return schemaHandler(reuseLastCompilation(schemaFromParameter));
+  return utilityOperationHandlers[operation];
+};
 
 export const executeUtilityOperation = (
   context: IExecuteFunctions,

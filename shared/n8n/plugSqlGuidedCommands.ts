@@ -65,8 +65,10 @@ const findTemplateMarker = (sql: string): string | undefined => {
  * Named SQL bindings (`:param`) after stripping comments and string literals.
  * Shared by guided SQL validation and MCP capability definition cross-checks.
  */
-export const listNamedSqlParameters = (sql: string): string[] => {
-  const cleanSql = stripSqlCommentsAndStrings(sql);
+export const listNamedSqlParameters = (sql: string): string[] =>
+  findNamedSqlParameters(stripSqlCommentsAndStrings(sql));
+
+const findNamedSqlParameters = (cleanSql: string): string[] => {
   const parameters = new Set<string>();
 
   for (const match of cleanSql.matchAll(sqlNamedParameterPattern)) {
@@ -79,14 +81,12 @@ export const listNamedSqlParameters = (sql: string): string[] => {
   return [...parameters];
 };
 
-const findNamedSqlParameters = (sql: string): string[] => listNamedSqlParameters(sql);
-
 const validateNamedSqlParameters = (
-  sql: string,
+  cleanSql: string,
   params: JsonObject | undefined,
   fieldLabel: string,
 ): void => {
-  const parameterNames = findNamedSqlParameters(sql);
+  const parameterNames = findNamedSqlParameters(cleanSql);
   if (parameterNames.length === 0) {
     return;
   }
@@ -103,8 +103,8 @@ const validateNamedSqlParameters = (
   );
 };
 
-const validateSafeMutationSql = (sql: string, fieldLabel: string): void => {
-  const cleanStatements = stripSqlCommentsAndStrings(sql)
+const validateSafeMutationSql = (cleanSql: string, fieldLabel: string): void => {
+  const cleanStatements = cleanSql
     .split(";")
     .map((statement) => statement.trim())
     .filter((statement) => statement !== "");
@@ -176,10 +176,11 @@ export const validateGuidedSql = (
     );
   }
 
-  validateNamedSqlParameters(sql, params, options.fieldLabel);
+  const cleanSql = stripSqlCommentsAndStrings(sql);
+  validateNamedSqlParameters(cleanSql, params, options.fieldLabel);
 
   if (options.requireWhereForUpdateDelete) {
-    validateSafeMutationSql(sql, options.fieldLabel);
+    validateSafeMutationSql(cleanSql, options.fieldLabel);
   }
 };
 
