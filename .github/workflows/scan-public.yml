@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Optional package version to document in the workflow run.
+        description: Exact npm version to scan. Defaults to the checked-out package version.
         required: false
         type: string
   repository_dispatch:
@@ -37,14 +37,19 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Print scan target
-        run: |
-          echo "event=${GITHUB_EVENT_NAME}"
-          echo "ref=${GITHUB_REF}"
-          echo "payload_package=${{ github.event.client_payload.package }}"
-          echo "payload_version=${{ github.event.client_payload.version }}"
-          echo "input_version=${{ inputs.version }}"
-          npm view n8n-nodes-plug-database version
-
       - name: Scan public package
+        env:
+          SCAN_EVENT: ${{ github.event_name }}
+          SCAN_TAG: ${{ github.ref_name }}
+          SCAN_PACKAGE: ${{ github.event.client_payload.package }}
+          SCAN_VERSION: ${{ github.event.client_payload.version }}
+          SCAN_INPUT: ${{ inputs.version }}
         run: npm run scan:public
+
+      - name: Save public scanner evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scanner-public
+          path: tmp/e2e-logs/scan-public-*/*.json
+          if-no-files-found: ignore

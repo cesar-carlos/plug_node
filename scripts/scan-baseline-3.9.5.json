@@ -1,0 +1,283 @@
+{
+  "scanner": "@n8n/scan-community-package@1.9.0",
+  "report": {
+    "package": "n8n-nodes-plug-database",
+    "version": "3.9.5",
+    "status": "failed",
+    "check": "eslint",
+    "message": "ESLint violations found: 3 in the source, 30 in the package",
+    "findings": [
+      {
+        "file": "package.json",
+        "line": 92,
+        "column": 3,
+        "rule": "@n8n/community-nodes/no-runtime-dependencies",
+        "message": "The \"dependencies\" field must be empty or absent in community node packages. Runtime dependencies get bundled into the n8n instance and can conflict with other nodes or the n8n runtime itself. Move shared libraries to \"peerDependencies\" or bundle them into your build artifact.",
+        "origin": "source"
+      },
+      {
+        "file": "nodes/PlugDatabase/socketIoTransport.ts",
+        "line": 1,
+        "column": 1,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Import of 'socket.io-client' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "source"
+      },
+      {
+        "file": "credentials/PlugAgentApi.credentials.ts",
+        "line": 3,
+        "column": 8,
+        "rule": "@n8n/community-nodes/credential-test-required",
+        "message": "Credential class \"PlugAgentApi\" must have a test property or be tested by a node via testedBy",
+        "origin": "source"
+      },
+      {
+        "file": "package.json",
+        "line": 92,
+        "column": 3,
+        "rule": "@n8n/community-nodes/no-runtime-dependencies",
+        "message": "The \"dependencies\" field must be empty or absent in community node packages. Runtime dependencies get bundled into the n8n instance and can conflict with other nodes or the n8n runtime itself. Move shared libraries to \"peerDependencies\" or bundle them into your build artifact.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/nodes/PlugDatabase/socketIoTransport.js",
+        "line": 4,
+        "column": 28,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'socket.io-client' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/n8n/plugAdvancedJsonRpcMethodSchemas.js",
+        "line": 4,
+        "column": 16,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'zod4' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/socket/payloadFrameCodec.js",
+        "line": 6,
+        "column": 21,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'node:zlib' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/tools/barcode.js",
+        "line": 5,
+        "column": 19,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of '@zxing/library' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/tools/barcode.js",
+        "line": 163,
+        "column": 29,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Dynamic import of '@bwip-js/node' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/tools/data.js",
+        "line": 7,
+        "column": 31,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'ajv' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/tools/data.js",
+        "line": 8,
+        "column": 39,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'ajv-formats' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/tools/data.js",
+        "line": 9,
+        "column": 37,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'papaparse' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/tools/data.js",
+        "line": 10,
+        "column": 35,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'jsonata' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/tools/dateValue.js",
+        "line": 106,
+        "column": 29,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Dynamic import of 'to-words' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/tools/documents.js",
+        "line": 4,
+        "column": 18,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'marked' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/tools/documents.js",
+        "line": 5,
+        "column": 19,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'pdf-lib' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/tools/documents.js",
+        "line": 89,
+        "column": 26,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Dynamic import of 'pdfjs-dist/legacy/build/pdf.mjs' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/tools/image.js",
+        "line": 7,
+        "column": 33,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'sharp' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/tools/pdf.js",
+        "line": 5,
+        "column": 19,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'node:fs' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/tools/pdf.js",
+        "line": 39,
+        "column": 18,
+        "rule": "@n8n/community-nodes/no-restricted-globals",
+        "message": "Use of restricted global 'process' is not allowed",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/tools/pdf.js",
+        "line": 256,
+        "column": 44,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Dynamic import of 'playwright-core' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/utils/plugSettings.js",
+        "line": 5,
+        "column": 38,
+        "rule": "@n8n/community-nodes/no-restricted-globals",
+        "message": "Use of restricted global 'process' is not allowed",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/utils/timers.js",
+        "line": 7,
+        "column": 19,
+        "rule": "@n8n/community-nodes/no-restricted-globals",
+        "message": "Use of restricted global 'setTimeout' is not allowed. Use the 'sleep' helper from 'n8n-workflow' instead.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/utils/timers.js",
+        "line": 10,
+        "column": 18,
+        "rule": "@n8n/community-nodes/no-restricted-globals",
+        "message": "Use of restricted global 'clearTimeout' is not allowed. Use 'sleepWithAbort' from 'n8n-workflow' with an AbortSignal instead.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/utils/timers.js",
+        "line": 14,
+        "column": 19,
+        "rule": "@n8n/community-nodes/no-restricted-globals",
+        "message": "Use of restricted global 'setInterval' is not allowed",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/utils/timers.js",
+        "line": 17,
+        "column": 18,
+        "rule": "@n8n/community-nodes/no-restricted-globals",
+        "message": "Use of restricted global 'clearInterval' is not allowed",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/contracts/actionIo/execution.js",
+        "line": 4,
+        "column": 16,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'zod4' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/contracts/actionIo/params.js",
+        "line": 4,
+        "column": 16,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'zod4' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/contracts/actionIo/results.js",
+        "line": 8,
+        "column": 16,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'zod4' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/contracts/sqlOperation/client.js",
+        "line": 6,
+        "column": 16,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'zod4' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/contracts/sqlOperation/params.js",
+        "line": 9,
+        "column": 16,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'zod4' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/contracts/sqlOperation/schema.js",
+        "line": 4,
+        "column": 16,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'zod4' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      },
+      {
+        "file": "dist/generated/shared/contracts/sqlOperation/source.js",
+        "line": 4,
+        "column": 16,
+        "rule": "@n8n/community-nodes/no-restricted-imports",
+        "message": "Require of 'zod4' is not allowed. n8n Cloud does not allow community nodes with dependencies.",
+        "origin": "package"
+      }
+    ],
+    "warnings": [],
+    "skippedChecks": [],
+    "source": {
+      "owner": "cesar-carlos",
+      "repo": "plug_node",
+      "gitCommit": "650e00bd81b6e0280acb19c3ea7900c58c8e3752"
+    }
+  }
+}

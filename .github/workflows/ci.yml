@@ -142,6 +142,17 @@ jobs:
       - name: Validate npm tarballs
         run: npm run pack:check
 
+      - name: Check scanner regressions against 3.9.5
+        run: npm run scan:regression
+
+      - name: Save local scanner evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scanner-local
+          path: tmp/e2e-logs/scan-local-*/*.json
+          if-no-files-found: ignore
+
   e2e-staging:
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch'

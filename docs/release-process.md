@@ -70,13 +70,40 @@ Repository policy keeps `main` as the only permanent branch:
 
 ## Public scanner and self-hosted runtime
 
-`npm run scan:public` checks the published package. To inspect a local change,
-build first and run the same scanner version against
-`./packages/n8n-nodes-plug-database`. Compare source and tarball findings
-separately. Local scans skip npm provenance and the attested GitHub checkout.
-Scanner 1.9.0 expects the array format of `npm pack --dry-run --json`. If it
-reports `packResults.flatMap is not a function`, use npm 11 for that scanner
-process only. Keep the pinned workspace npm for builds and release checks.
+The [3.9.5 reference](../scripts/scan-baseline-3.9.5.json) records 3 source and
+30 package findings from `@n8n/scan-community-package@1.9.0`. Its npm provenance
+points to [650e00b](https://github.com/cesar-carlos/plug_node/commit/650e00bd81b6e0280acb19c3ea7900c58c8e3752).
+Compare with the [original public run](https://github.com/cesar-carlos/plug_node/actions/runs/52030560285).
+
+- `npm run scan:regression` builds a clean package, checks the pack list and
+  scans the local source and publishable files. The CI verify job fails for
+  additions or invalid evidence. The local scanner skips npm provenance and
+  the attested GitHub checkout. Only this scanner process uses npm 11.6.2
+  because scanner 1.9.0 requires the array form of `npm pack --dry-run --json`.
+- `npm run scan:public` scans the exact workspace version on npm. The public
+  workflow uses the package-published payload, package tag or an optional
+  exact manual version. It checks the attested repository and commit against
+  npm's `gitHead` and keeps the scanner exit status. Exit 2 still fails the
+  public workflow even when there are no additions.
+- Inspect `report.json` and `comparison.json` in the printed directory under
+  `tmp/e2e-logs/` or the `scanner-local` and `scanner-public` Actions artifacts.
+  A missing report, scanner error, wrong release or inconsistent summary
+  fails validation. Warnings are recorded separately from ESLint errors.
+
+The [comparison](../scripts/scan-regression.mjs) matches one occurrence at a
+time by origin, relative file path, rule and exact message. It normalizes
+path separators and ignores ordering, line and column changes. A removal
+cannot offset an addition. The reference stays fixed until an explicit
+review, so a previously removed finding that returns within its 3.9.5
+count is outside this comparison's scope.
+
+To verify the reference independently, run
+`npx --yes @n8n/scan-community-package@1.9.0 n8n-nodes-plug-database@3.9.5 --output report.json`
+from a scratch directory. Expect exit 2. Compare the JSON with the reference's
+`report` using the same matching rules. The SHA-256 pin covers the UTF-8
+`JSON.stringify` of the parsed reference including the tool version. Review
+the diff, provenance and [controls](../tests/internal/scanRegression.test.ts)
+before changing that pin. CI never rewrites the reference.
 
 Review the reported rule before changing behavior.
 
