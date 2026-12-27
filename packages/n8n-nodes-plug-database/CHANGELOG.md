@@ -1,5 +1,11 @@
 # n8n-nodes-plug-database
 
+## 3.9.6
+
+### Patch Changes
+
+- 5dac4f7: Share validation between SQL source discovery and schema inspection while preserving their distinct request fields. Use a common cancellation path for Socket deadlines and periodic checks.
+
 ## 3.9.5
 
 ### Patch Changes
