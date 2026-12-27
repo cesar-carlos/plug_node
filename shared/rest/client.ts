@@ -10,6 +10,7 @@ import type {
 } from "../contracts/api";
 import { resolveCommandTimeoutPolicy } from "../socket/commandTimeoutPolicy";
 import { PlugValidationError } from "../contracts/errors";
+import { checkReadOnlyDispatch } from "../contracts/sqlOperation/readOnly";
 import { buildAuthorizedHeaders, createHttpError } from "../auth/session";
 import { plugLogger } from "../logging/plugLogger";
 import { extractServerTimings } from "../socket/relaySessionNormalization";
@@ -64,6 +65,7 @@ export const executeRestCommand = async (
   session: PlugSession<PlugClientAuthCredentials>,
   commandRequest: BuiltCommandRequest,
 ): Promise<PlugCommandTransportResult> => {
+  const readOnly = checkReadOnlyDispatch(commandRequest.command);
   plugLogger.debug("transport.rest.request", {
     agentId: commandRequest.agentId,
     method: Array.isArray(commandRequest.command)
@@ -88,6 +90,7 @@ export const executeRestCommand = async (
 
   const response = await requester<unknown>({
     method: "POST",
+    ...(readOnly ? { disableFollowRedirect: true } : {}),
     url: buildApiUrl(session.credentials.baseUrl, commandPath),
     headers: buildAuthorizedHeaders(session, {
       "content-type": "application/json",

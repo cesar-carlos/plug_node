@@ -14,11 +14,16 @@ import {
   sqlOperationReferenceParamsSchema,
 } from "./params";
 import { sourceDiscoveryParamsSchema, sourceDiscoveryResultSchema } from "./source";
-import { sourceSchemaParamsSchema, sourceSchemaResultSchema } from "./schema";
+import {
+  describeQueryContract,
+  sourceSchemaParamsSchema,
+  sourceSchemaResultSchema,
+} from "./schema";
 import { isRecord } from "../../utils/json";
 
 const methods: Record<string, { params: z.ZodType; result: z.ZodType }> = {
   "agent.getHealth": agentHealthContract,
+  "sql.describeQuery": describeQueryContract,
   "sql.operation.execute": {
     params: sqlOperationExecuteParamsSchema,
     result: sqlOperationResultSchema,

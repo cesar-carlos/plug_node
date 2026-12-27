@@ -6,6 +6,7 @@ import type {
   PlugTransportExecutionMetrics,
 } from "../contracts/api";
 import { PlugError, PlugValidationError } from "../contracts/errors";
+import { checkReadOnlyDispatch } from "../contracts/sqlOperation/readOnly";
 import type { PlugExecutionSessionRunner } from "../auth/session";
 import { executeRestCommand } from "../rest/client";
 import { buildNodeOutputItems } from "../output/nodeOutput";
@@ -106,6 +107,11 @@ export const executeBuiltCommandWithRetry = async (input: {
   readonly attemptCount: number;
   readonly lastRetryDelayMs?: number;
 }> => {
+  const singleDispatch = checkReadOnlyDispatch(input.builtRequest.command);
+  // Resolve fresh credentials before dispatch. A reactive refresh must never replay SQL.
+  const session = singleDispatch
+    ? await input.sessionRunner(async (current) => current)
+    : undefined;
   let lastRetryDelayMs: number | undefined;
 
   for (
@@ -121,7 +127,7 @@ export const executeBuiltCommandWithRetry = async (input: {
     try {
       const transportResult = await executeBuiltRequest(
         input.requester,
-        input.sessionRunner,
+        session ? async (callback) => callback(session) : input.sessionRunner,
         builtRequest,
         input.config,
       );
@@ -142,7 +148,9 @@ export const executeBuiltCommandWithRetry = async (input: {
       );
       const jsonItems = buildNodeOutputItems(
         transportWithMetrics,
-        builtRequest.responseMode,
+        singleDispatch && builtRequest.responseMode === "chunkItems"
+          ? "aggregatedJson"
+          : builtRequest.responseMode,
         input.includeMetadata,
         builtRequest.autoPerformanceHints === true,
       );
@@ -154,7 +162,7 @@ export const executeBuiltCommandWithRetry = async (input: {
         lastRetryDelayMs,
       };
     } catch (error: unknown) {
-      if (isReplayDetectedPlugError(error)) {
+      if (singleDispatch || isReplayDetectedPlugError(error)) {
         throw error;
       }
 

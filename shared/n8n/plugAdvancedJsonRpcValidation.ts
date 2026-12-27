@@ -3,6 +3,7 @@ import type { z } from "zod4";
 import type { PlugCommandMethod, RpcSingleCommand } from "../contracts/api";
 import { HUB_METADATA_PARAMS_MAX_BYTES } from "../contracts/api";
 import { PlugValidationError } from "../contracts/errors";
+import { checkReadOnlyDispatch } from "../contracts/sqlOperation/readOnly";
 import {
   advancedJsonRpcCommandSchema,
   legacySqlHubLimits,
@@ -43,6 +44,7 @@ export const assertBridgeParamLimits = (
   command: RpcSingleCommand,
   maxBulkRows: number = legacySqlHubLimits.bulkRowsCeiling,
 ): void => {
+  checkReadOnlyDispatch(command);
   if (command.method === "sql.bulkInsert") {
     const { table, columns, rows } = command.params;
     assertBulkInsertWithinHubLimits(table, columns, rows, command.params, maxBulkRows);

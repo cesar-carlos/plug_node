@@ -15,6 +15,7 @@
   "rpc.discover",
   "sql.bulkInsert",
   "sql.cancel",
+  "sql.describeQuery",
   "sql.describeSchema",
   "sql.describeSource",
   "sql.execute",

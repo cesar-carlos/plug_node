@@ -8,6 +8,7 @@ import {
   type PlugResponseMode,
 } from "../contracts/api";
 import { PlugError } from "../contracts/errors";
+import { legacyColumnMetadata } from "../contracts/sqlOperation/schema";
 import { ensureSuccessfulNormalizedResponse } from "./rpcNormalization";
 import { isRecord } from "../utils/json";
 
@@ -139,6 +140,18 @@ const withOptionalMetadata = (
   metadata: JsonObject,
 ): { __plug?: JsonObject } => (includeMetadata ? { __plug: metadata } : {});
 
+// Attach column evidence only to the first item to avoid multiplying wide schemas by row count.
+const columnEvidence = (result: unknown): JsonObject => {
+  if (
+    !isRecord(result) ||
+    !Array.isArray(result.column_metadata) ||
+    result.column_metadata.length > 1024
+  )
+    return {};
+  const parsed = legacyColumnMetadata.safeParse(result.column_metadata);
+  return parsed.success ? { column_metadata: parsed.data } : {};
+};
+
 const buildSingleSuccessItems = (
   response: NormalizedRpcSingleResponse,
   metadata: JsonObject,
@@ -150,6 +163,7 @@ const buildSingleSuccessItems = (
 
   if (isRecord(resultPayload)) {
     const rows = resultPayload.rows;
+    const evidence = includeMetadata ? columnEvidence(resultPayload) : {};
     const hasRowsArray = Array.isArray(rows);
     const explicitRowCount = resultPayload.row_count ?? resultPayload.rowCount;
     const isEmptyAggregatedResult =
@@ -163,6 +177,7 @@ const buildSingleSuccessItems = (
           rows: hasRowsArray ? rows : [],
           ...withOptionalMetadata(includeMetadata, {
             ...metadata,
+            ...evidence,
             emptyResult: true,
           }),
         },
@@ -186,6 +201,7 @@ const buildSingleSuccessItems = (
             rows,
             ...withOptionalMetadata(includeMetadata, {
               ...metadata,
+              ...evidence,
               ...(responseMode === "aggregatedJson"
                 ? { promotedToSingleItem: true }
                 : {}),
@@ -197,7 +213,11 @@ const buildSingleSuccessItems = (
       return rows.map((row, index) => {
         const item: JsonObject = isRecord(row) ? { ...row } : { value: row };
         if (includeMetadata) {
-          item.__plug = { ...metadata, rowIndex: index };
+          item.__plug = {
+            ...metadata,
+            ...(index === 0 ? evidence : {}),
+            rowIndex: index,
+          };
         }
         return item;
       });
@@ -275,6 +295,9 @@ export const buildNodeOutputItems = (
     return result.chunkPayloads.map((chunk, chunkIndex) => ({
       __plug: {
         ...metadata,
+        ...(chunkIndex === 0 && response.type === "single"
+          ? columnEvidence(response.item.result)
+          : {}),
         ...(metadata.transport ? { transport: { ...metadata.transport } } : {}),
         chunkIndex,
       },

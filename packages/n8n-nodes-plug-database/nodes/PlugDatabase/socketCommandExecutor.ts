@@ -1,6 +1,7 @@
 import { scheduleDeadline } from "../../generated/shared/utils/timers";
 import { defaultMaxBufferedBytes } from "../../generated/shared/socket/streamCommandSessionCommon";
 import { sleepMs } from "../../generated/shared/n8n/plugTransientRetry";
+import { requestsReadOnly } from "../../generated/shared/contracts/sqlOperation/readOnly";
 import { AgentStreamLimitCache } from "../../generated/shared/socket/agentStreamLimitCache";
 import { randomUUID } from "node:crypto";
 
@@ -321,6 +322,10 @@ export class ConsumerSocketExecutionManager {
     const capabilitySupported = await this.probeAgentsCommandCapability(input);
     this.assertOpen();
     if (!capabilitySupported) {
+      if (!Array.isArray(input.command) && requestsReadOnly(input.command))
+        throw new PlugValidationError(
+          "Read Only requires the selected Socket transport. Relay fallback is disabled.",
+        );
       if (Array.isArray(input.command)) {
         throw new PlugValidationError(
           "This Plug server does not support the socket batch transport required for Execute Batch. Use REST or upgrade the server.",

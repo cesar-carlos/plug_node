@@ -46,6 +46,14 @@ export const plugSqlAdvancedOptions: INodeProperties = {
       ],
     },
     {
+      displayName: "Read Only",
+      name: "readOnly",
+      type: "boolean",
+      default: false,
+      description:
+        "Whether to require negotiated read-only execution of one SELECT. Disable Retry On Fail, Multi Result and Prefer DB Streaming. Unsupported agents reject the request.",
+    },
+    {
       displayName: "Multi Result",
       name: "multiResult",
       type: "boolean",

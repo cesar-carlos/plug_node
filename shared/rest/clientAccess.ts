@@ -94,9 +94,13 @@ const parseListClientAgentsResponse = (body: unknown): ListClientAgentsResponse 
 
 const parseGetClientAgentResponse = (body: unknown): GetClientAgentResponse => {
   const record = assertRecord(body, "Get client agent response");
-
+  const agent = assertRecord(record.agent, "agent");
+  for (const field of ["sqlReadOnly", "sqlDescribeQuery"]) {
+    if (agent[field] !== undefined && agent[field] !== null && agent[field] !== 1)
+      throw new PlugValidationError(`Invalid agent.${field} capability version`);
+  }
   return {
-    agent: assertRecord(record.agent, "agent") as ClientAccessibleAgent,
+    agent: agent as GetClientAgentResponse["agent"],
   };
 };
 

@@ -10,16 +10,15 @@ This guide covers Agent Action I/O, SQL Extensions and their acceptance evidence
 - Support Base64, UTF-8 text and n8n binary input. Preserve output bytes and
   structured uncertainty. An input receipt alone cannot prove business success.
 - Validate method-specific responses against the shared Hub fixture corpus.
-- Add SQL Extensions: `sql.describeSource`, `sql.describeSchema`,
+- Add SQL Extensions: `sql.describeSource`, `sql.describeSchema`, `sql.describeQuery`,
   `sql.operation.execute/get/cancel`, and `agent.getHealth`. Plans retain typed
   scalars, row bounds, prior-output bindings, source and structure expectations.
   Every response is checked against the selected method and request identity.
 - Preserve `sql.execute.expectedSource/expectedStructure` in advanced SQL,
   forward credentials in `sql.cancel`, and reject fractional batch concurrency.
 
-The inventory covers all 23 method names in the current OpenRPC 2.11.2 catalog, but does not claim
-every optional mode is supported: action execution here selects faithful I/O,
-not the legacy text-output mode. REST contract 2.1.0 is additive; I/O remains v1.
+The inventory covers 24 methods in the extended OpenRPC 2.11.2 catalog.
+Older agents can omit `sql.describeQuery`. Action execution selects faithful I/O v1.
 The legacy method union is deliberately unchanged: new lifecycle methods cannot
 enter the legacy automatic retry pipeline. Existing default API-version behavior
 remains compatible; new bridge calls let the Hub select its current version.
@@ -90,6 +89,40 @@ The node neither advertises capabilities on behalf of the agent nor activates
 development feature flags. SQL Parameters use contract JSON because translating
 typed plans into SQL would change their meaning; credentials cannot be supplied
 inside that JSON.
+
+### Query metadata and read-only execution
+
+The authorized agent detail can report `sqlDescribeQuery` and `sqlReadOnly` independently
+as `1` or `null`. Older Hubs omit them. Only the authenticated dispatch check can admit
+each extension. Keep the flags off unless the selected agent and driver support the request.
+An HTTP 409 `CAPABILITY_UNAVAILABLE` or native RPC refusal ends the call.
+
+The initial agent supports **SQL Server only** for description and **PostgreSQL only**
+for protected reads. Both accept one SELECT from a single table or schema-qualified
+source with simple unquoted identifiers. Avoid JOINs, CTEs, function calls, quotes,
+comments, locks, transaction control and additional statements. Use named bindings
+for PostgreSQL business values. The driver and agent can reject a syntactically valid
+request. The client never rewrites the SQL to obtain acceptance.
+
+- `sql.describeQuery` uses SQL Extensions with a generated ID and contract version 1.
+  It accepts one SELECT, an explicit database and optional source checks. The contract
+  reserves `params` for named bindings. The initial agent rejects nonempty bindings.
+  Structure checks require `expectedSource`. The credential supplies `client_token`.
+  The only success fields are `contractVersion` and `column_metadata` with 1–1024 columns.
+  Each column has a name and contiguous ordinal starting at 1. Optional ODBC type and
+  type system occur together. Native type, nullability, size, precision and scale are
+  optional. No row sampling or execution fallback is allowed.
+- `sql.execute` sends `params.options.read_only: true` only on opt-in. It requires
+  a non-null ID, database and canonical token. Guided SQL generates the ID. Advanced
+  requests supply it explicitly. Token aliases, idempotency keys, batches,
+  notifications, multiple results and database streaming are incompatible.
+  The client skips reactive authentication replay, transient retry, redirects and
+  automatic relay fallback. Chunk Items uses aggregated output for the materialized result.
+  The local SELECT check is a preflight. The agent and driver enforce read-only access.
+- With **Include Plug Metadata**, the first item of each aggregated result or Socket
+  stream carries validated `__plug.column_metadata` if supplied. Empty aggregated
+  results retain the evidence. Legacy name-only columns are accepted. Raw JSON-RPC
+  keeps the original payload. [Workflow examples](./guia-acoes-remotas-n8n.md#descrever-uma-consulta-e-exigir-somente-leitura).
 
 ## Acceptance boundaries
 

@@ -1,4 +1,5 @@
 import { scheduleDeadline } from "../utils/timers";
+import { checkReadOnlyDispatch } from "../contracts/sqlOperation/readOnly";
 import { registerSocketCommand, applySocketDecodeInOrder } from "./socketEventDispatcher";
 import {
   assertResponseAgentIdentity,
@@ -169,6 +170,7 @@ export const executeConsumerCommand = async (
   });
   const limits = resolveSocketBufferLimits(input.bufferLimits);
   const commandStartMs = Date.now();
+  checkReadOnlyDispatch(input.command);
   const commandRequestId = resolveConsumerCommandRequestId(input.command);
   const command = withConsumerCommandRequestId(input.command, commandRequestId);
   const wireSession = registerSocketCommand({

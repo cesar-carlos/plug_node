@@ -8,6 +8,7 @@ import type {
 import type { PlugError } from "../../packages/n8n-nodes-plug-database/generated/shared/contracts/errors";
 import { PlugValidationError } from "../../packages/n8n-nodes-plug-database/generated/shared/contracts/errors";
 import {
+  getClientAgent,
   getClientAgentToken,
   listClientAccessRequests,
   listClientAgents,
@@ -42,6 +43,26 @@ const session: PlugSession<PlugClientAuthCredentials> = {
 };
 
 describe("client access REST helpers", () => {
+  it("should preserve independent query extensions and legacy agent details", async () => {
+    const detail = (agent: Record<string, unknown>) =>
+      getClientAgent(
+        vi.fn().mockResolvedValue({
+          statusCode: 200,
+          headers: {},
+          body: { agent },
+        }),
+        session,
+        "fixture",
+      );
+    for (const agent of [
+      {},
+      { sqlReadOnly: 1, sqlDescribeQuery: null },
+      { sqlReadOnly: null, sqlDescribeQuery: 1 },
+    ])
+      await expect(detail(agent)).resolves.toEqual({ agent });
+    await expect(detail({ sqlReadOnly: true })).rejects.toThrow("sqlReadOnly");
+    await expect(detail({ sqlDescribeQuery: "1" })).rejects.toThrow("sqlDescribeQuery");
+  });
   it("builds query params for listClientAgents", async () => {
     const requester: PlugHttpRequester = vi.fn().mockResolvedValue({
       statusCode: 200,

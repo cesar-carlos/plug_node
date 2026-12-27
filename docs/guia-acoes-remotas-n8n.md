@@ -1,6 +1,6 @@
 # Plug Database 3.9.1 no n8n — guia da equipe
 
-Este guia cobre o pacote `n8n-nodes-plug-database` **3.9.1**, incluindo os recursos introduzidos na versão 3.8.0. Escolha **Agent Action I/O** para descobrir e executar aplicações cadastradas pelo **Action ID** no computador de destino. Escolha **SQL Extensions** para consultar a saúde do agente, identificar uma fonte de dados, inspecionar tabelas e views ou acompanhar uma operação SQL durável.
+Este guia cobre o pacote `n8n-nodes-plug-database` deste checkout. Escolha **Agent Action I/O** para descobrir e executar aplicações cadastradas pelo **Action ID** no computador de destino. Escolha **SQL Extensions** para consultar a saúde do agente, identificar uma fonte de dados, inspecionar tabelas, views e consultas ou acompanhar uma operação SQL durável.
 
 | Para fazer isso                                   | Vá direto para                                                                                                                     |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -158,6 +158,30 @@ Monte **Schedule Trigger → Get Agent Health → IF**. **Get Agent Health** dis
    ```
 
 3. Examine as colunas e restrições devolvidas antes de preparar uma escrita. A lista aceita até 16 recursos distintos e cada página aceita de 1 a 4 recursos. Para várias páginas, conserve a mesma lista e identidade e avance o offset. Em planos que dependem de uma estrutura específica, use `expectedSource` e `expectedStructure` juntos, com a nulabilidade conhecida e apenas restrições confirmadas como habilitadas. O SQL avançado também preserva essas expectativas em `sql.execute`.
+
+### Descrever uma consulta e exigir somente leitura
+
+Os dois recursos são independentes e opcionais. **Get Client Agent** pode informar `sqlDescribeQuery` e `sqlReadOnly` com versão `1`, valor `null` ou campos ausentes em versões antigas. O Hub confirma a disponibilidade a cada chamada. Desative **Retry On Fail**.
+
+A primeira implementação do agente aceita apenas um `SELECT` com uma fonte em `FROM` (`tabela` ou `schema.tabela`). Use identificadores simples, sem aspas. Evite JOIN, CTE, funções, literais de texto, comentários, bloqueios e comandos de transação. A validação local é preliminar. O agente decide se pode atender à consulta e se o token permite o acesso à fonte.
+
+Em **SQL Extensions → Describe Query**, disponível inicialmente apenas no **SQL Server**, use em **Parameters** um pedido como este para obter as colunas sem executar o SQL.
+
+```json
+{
+  "contractVersion": 1,
+  "database": "Homologacao",
+  "sql": "SELECT codigo FROM dbo.PedidoTeste"
+}
+```
+
+A saída contém `contractVersion` e `column_metadata`, sem linhas. Cada coluna tem nome e posição a partir de 1. Os demais atributos dependem da informação comprovada pelo driver. O contrato reserva `params` para parâmetros nomeados. O agente inicial recusa parâmetros de negócio na descrição. Nunca substitua uma descrição recusada por **Execute SQL**.
+
+A leitura protegida está disponível inicialmente apenas no **PostgreSQL**. Selecione **SQL → Execute SQL → Additional Options**, preencha **Database** e ative **Read Only**. Por exemplo, use `SELECT codigo FROM public.pedido_teste WHERE codigo = :codigo` e `{"codigo": 42}` em **Named Params JSON**. O agente verifica a transação de leitura.
+
+No modo avançado, informe um `id` explícito, `params.database` e `params.options.read_only` igual a `true`. A credencial fornece `client_token`. Omita a opção para manter o comportamento anterior. Não combine com lote, notificação, chave de idempotência, aliases de token, **Multi Result** ou **Prefer DB Streaming**.
+
+Com **Include Plug Metadata**, leia `__plug.column_metadata` no primeiro item de cada resultado, inclusive no agregado vazio. O nó não deduz tipos pelas linhas. Quando o Hub recusa com `CAPABILITY_UNAVAILABLE`, confira o driver, as permissões e as extensões negociadas. Não reenvie a consulta sem a proteção solicitada.
 
 ### Executar, consultar e cancelar uma operação SQL durável
 

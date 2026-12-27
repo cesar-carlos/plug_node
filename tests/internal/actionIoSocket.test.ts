@@ -6,6 +6,7 @@ import {
   decodePayloadFrame,
 } from "../../packages/n8n-nodes-plug-database/generated/shared/socket/payloadFrameCodec";
 import { callActionIo } from "../../packages/n8n-nodes-plug-database/generated/shared/contracts/actionIo/client";
+import { callSqlExtension } from "../../packages/n8n-nodes-plug-database/generated/shared/contracts/sqlOperation/client";
 
 class SocketFixture extends EventEmitter {
   connected = true;
@@ -19,6 +20,69 @@ class SocketFixture extends EventEmitter {
 }
 afterEach(() => vi.useRealTimers());
 describe.each([false, true])("single-dispatch Socket relay=%s", (relay) => {
+  it("should describe once and correlate pre-dispatch capability refusal", async () => {
+    const socket = new SocketFixture();
+    const transport = createSocketActionIoTransport({
+      socket,
+      agentId: "a",
+      relayConversationId: relay ? "c" : undefined,
+    });
+    const request = { contractVersion: 1, database: "fixture", sql: "SELECT 1 AS x" };
+    const describe = () =>
+      callSqlExtension(transport, "sql.describeQuery", request, "token");
+    const commandAt = (index: number) => {
+      const wire = socket.sent[index].body;
+      const command = relay ? decodePayloadFrame(wire.frame).data : wire.command;
+      expect(command).toMatchObject({
+        method: "sql.describeQuery",
+        params: { ...request, client_token: "token" },
+        id: expect.any(String),
+      });
+      return (command as { id: string }).id;
+    };
+    try {
+      const first = describe();
+      const id = commandAt(0);
+      const result = { contractVersion: 1, column_metadata: [{ name: "x", ordinal: 1 }] };
+      const reply = relay
+        ? { jsonrpc: "2.0", id, result }
+        : {
+            agentId: "a",
+            requestId: "hub",
+            clientRequestId: id,
+            response: { type: "single", item: { id, success: true, result } },
+          };
+      socket.emit(
+        relay ? "relay:rpc.response" : "agents:command_response",
+        encodePayloadFrame(reply),
+      );
+      await expect(first).resolves.toEqual(result);
+      const next = describe();
+      const clientRequestId = commandAt(1);
+      const error = {
+        code: "CAPABILITY_UNAVAILABLE",
+        details: { effects_possible: false },
+      };
+      if (relay)
+        socket.emit("relay:rpc.accepted", {
+          conversationId: "c",
+          clientRequestId,
+          success: false,
+          error,
+        });
+      else {
+        expect(socket.sent[1].body.clientRequestId).toBe(clientRequestId);
+        socket.emit(
+          "agents:command_response",
+          encodePayloadFrame({ agentId: "a", requestId: "hub", clientRequestId, error }),
+        );
+      }
+      await expect(next).rejects.toMatchObject({ code: error.code, retryable: false });
+      expect(socket.sent).toHaveLength(2);
+    } finally {
+      transport.dispose();
+    }
+  });
   it("limits waiting readers independently and releases capacity after disconnect", async () => {
     const socket = new SocketFixture();
     const transport = createSocketActionIoTransport({
@@ -53,6 +117,7 @@ describe.each([false, true])("single-dispatch Socket relay=%s", (relay) => {
     ["sql.operation.get", false],
     ["sql.describeSource", false],
     ["sql.describeSchema", false],
+    ["sql.describeQuery", false],
     ["sql.operation.execute", true],
     ["sql.operation.cancel", true],
     ["unknown.method", true],

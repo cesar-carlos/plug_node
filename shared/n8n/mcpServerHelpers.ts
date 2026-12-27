@@ -161,6 +161,21 @@ const parseGovernance = (value: unknown, fieldPath: string): GovernanceConfig =>
   };
 };
 
+const parseReadOnlyConfig = (
+  value: Record<string, unknown>,
+  fieldPath: string,
+): { readOnly?: true; database?: string } => {
+  if ("read_only" in value)
+    throw new Error(`Use ${fieldPath}.readOnly for SQL capabilities.`);
+  if (value.readOnly === undefined || value.readOnly === false) return {};
+  if (value.readOnly !== true)
+    throw new Error(`${fieldPath}.readOnly must be a boolean.`);
+  return {
+    readOnly: true,
+    database: readRequiredString(value.database, `${fieldPath}.database`),
+  };
+};
+
 const parseExecutionConfig = (
   value: unknown,
   fieldPath: string,
@@ -179,6 +194,7 @@ const parseExecutionConfig = (
 
     return {
       providerType: "sql",
+      ...parseReadOnlyConfig(value, fieldPath),
       sql: value.sql,
       channel,
       maxRows,
@@ -363,6 +379,7 @@ const parseVisualCapabilityRow = (
   if (providerType === "sql") {
     executionConfig = {
       providerType: "sql",
+      ...parseReadOnlyConfig(value, fieldPath),
       sql: readRequiredString(value.sql, `${fieldPath}.sql`),
       channel: value.channel === "socket" ? "socket" : "rest",
       maxRows: parsePositiveIntegerMaxRows(

@@ -1,6 +1,7 @@
 import { z } from "zod4";
 import { expectedSourceSchema } from "../contracts/sqlOperation/source";
 import { expectedStructureSchema } from "../contracts/sqlOperation/schema";
+import { readOnlyParamsIssue } from "../contracts/sqlOperation/readOnly";
 
 const nonEmptyString = z.string().trim().min(1);
 // Keep integer failures continuable so SQL option refinements still run.
@@ -105,6 +106,7 @@ const sqlExecuteOptionsSchema = z
     execution_mode: z.enum(["managed", "preserve"]).optional(),
     preserve_sql: z.boolean().optional(),
     multi_result: z.boolean().optional(),
+    read_only: z.literal(true).optional(),
     prefer_db_streaming: z.boolean().optional(),
   })
   .strict();
@@ -175,6 +177,11 @@ export const sqlExecuteParamsSchema = z
   })
   .strict()
   .superRefine((params, ctx) => {
+    if (params.options?.read_only) {
+      const issue = readOnlyParamsIssue(params);
+      if (issue)
+        ctx.addIssue({ code: "custom", message: issue, path: ["options", "read_only"] });
+    }
     if (params.expectedStructure && !params.expectedSource)
       ctx.addIssue({
         code: "custom",
@@ -286,7 +293,11 @@ export const advancedJsonRpcCommandSchema = z.discriminatedUnion("method", [
       method: z.literal("sql.execute"),
       params: sqlExecuteParamsSchema,
     })
-    .strict(),
+    .strict()
+    .refine((command) => !command.params.options?.read_only || command.id != null, {
+      path: ["id"],
+      message: "read_only requires an explicit JSON-RPC id",
+    }),
   rpcCommandEnvelopeSchema
     .extend({
       method: z.literal("sql.executeBatch"),

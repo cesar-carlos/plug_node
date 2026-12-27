@@ -1,4 +1,5 @@
 import { registerSocketCommand } from "./socketEventDispatcher";
+import { checkReadOnlyDispatch } from "../contracts/sqlOperation/readOnly";
 import { resolveCommandTimeoutPolicy } from "./commandTimeoutPolicy";
 import { randomUUID } from "node:crypto";
 
@@ -81,6 +82,7 @@ export const executeRelayCommand = async (
     command: input.command,
   });
   const limits = resolveSocketBufferLimits(input.bufferLimits);
+  checkReadOnlyDispatch(input.command);
   const command = ensureRelayCompatibleCommand(input.command);
   const clientRequestId = String(command.id);
   const wireSession = registerSocketCommand({

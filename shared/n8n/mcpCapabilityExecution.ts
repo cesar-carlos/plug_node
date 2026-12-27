@@ -1,4 +1,5 @@
 import type { IExecuteFunctions, INodeExecutionData } from "n8n-workflow";
+import { randomUUID } from "node:crypto";
 
 import { DEFAULT_API_VERSION, type BuiltCommandRequest } from "../contracts/api";
 import { PlugValidationError } from "../contracts/errors";
@@ -34,7 +35,7 @@ const buildSqlCapabilityRequest = (
     throw new PlugValidationError("Capability execution config is not SQL-based.");
   }
 
-  const { sql, channel } = capability.executionConfig;
+  const { sql, channel, readOnly, database } = capability.executionConfig;
   assertSqlIsReadOnly(sql, `Capability "${capability.name}" SQL`);
   validateGuidedSql(sql, params as Record<string, unknown>, {
     fieldLabel: `Capability "${capability.name}" SQL`,
@@ -44,11 +45,14 @@ const buildSqlCapabilityRequest = (
   const command = applyCommandDefaults(
     {
       method: "sql.execute",
+      ...(readOnly ? { id: randomUUID() } : {}),
       params: {
+        ...(readOnly ? { database } : {}),
         sql,
         params: params as Record<string, unknown>,
         options: {
           max_rows: effectiveMaxRows,
+          ...(readOnly ? { read_only: true } : {}),
         },
       },
     },
@@ -119,6 +123,8 @@ export const executeSqlCapability = async (
     throw new PlugValidationError("Capability execution config is not SQL-based.");
   }
 
+  if (capability.executionConfig.readOnly && context.getNode().retryOnFail)
+    throw new PlugValidationError("Disable Retry On Fail for read_only requests.");
   const effectiveMaxRows = resolveEffectiveMaxRows(capability, params);
   const credentials = await readPlugClientCredentials(context, config);
   const requester = buildN8nHttpRequester(context);

@@ -116,7 +116,7 @@ export const createSocketActionIoTransport = (options: {
           body.response.type !== "single" ||
           !isRecord(body.response.item)
         ) {
-          const id = body.requestId;
+          const id = body.clientRequestId ?? body.requestId;
           if (typeof id === "string") {
             const item = pending.get(id);
             if (item && item.send === undefined) {
@@ -140,6 +140,8 @@ export const createSocketActionIoTransport = (options: {
           return;
         }
         const item = body.response.item;
+        if (body.clientRequestId !== undefined && body.clientRequestId !== item.id)
+          return;
         response = {
           jsonrpc: "2.0",
           id: item.id,
@@ -234,7 +236,14 @@ export const createSocketActionIoTransport = (options: {
             signing: options.signing,
           }),
         }
-      : { agentId: options.agentId, timeoutMs: 30000, command };
+      : {
+          agentId: options.agentId,
+          timeoutMs: 30000,
+          command,
+          ...(command.method === "sql.describeQuery"
+            ? { clientRequestId: command.id }
+            : {}),
+        };
     return new Promise((resolve, reject) => {
       const cancelTimeout = scheduleDeadline(() => {
         const dispatched = pending.get(command.id)?.send === undefined;

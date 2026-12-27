@@ -31,6 +31,7 @@ it.each([
   ["sql.operation.get", false],
   ["sql.describeSource", false],
   ["sql.describeSchema", false],
+  ["sql.describeQuery", false],
   ["agent.action.run", true],
   ["agent.action.sendInput", true],
   ["sql.operation.execute", true],

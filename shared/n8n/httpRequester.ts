@@ -61,6 +61,7 @@ export const buildN8nHttpRequester = (
       timeout: options.timeoutMs,
       returnFullResponse: true,
       ignoreHttpStatusErrors: true,
+      ...(options.disableFollowRedirect ? { disableFollowRedirect: true } : {}),
       json: true,
     };
 

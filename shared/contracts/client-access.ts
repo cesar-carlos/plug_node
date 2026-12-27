@@ -59,7 +59,10 @@ export interface ListClientAgentsResponse extends JsonObject {
 }
 
 export interface GetClientAgentResponse extends JsonObject {
-  readonly agent: ClientAccessibleAgent;
+  readonly agent: ClientAccessibleAgent & {
+    readonly sqlReadOnly?: 1 | null;
+    readonly sqlDescribeQuery?: 1 | null;
+  };
 }
 
 export interface ClientAgentAccessRequestRecord extends JsonObject {

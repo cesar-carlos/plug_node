@@ -71,6 +71,7 @@ Governance já aplicada:
 - `requireAtLeastOneFilter`
 - `maxRows` efetivo = `min(governance, execution, limite|limit)`
 - SQL SELECT-only + named params guided
+- **Require Agent Read Only** reforça a consulta fixa com `executionConfig.readOnly: true` e `executionConfig.database` na definição da capacidade. O modelo fornece apenas parâmetros de negócio. A opção exige negociação de `sqlReadOnly` v1, desativa reenvio e mantém filtros, limites e máscaras. Omitir o campo preserva as capacidades anteriores. `sql.describeQuery` permanece em SQL Extensions, fora das ferramentas do modelo.
 - Bloqueio admin `clientAccess` / `userAccess`
 - Máscara → `[redacted]`
 - Erros amigáveis (sem leak técnico)

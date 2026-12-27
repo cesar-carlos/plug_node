@@ -19,6 +19,8 @@ export interface GovernanceConfig {
 export type CapabilityProviderType = "sql" | "tools";
 
 export interface SqlCapabilityExecutionConfig {
+  readonly readOnly?: boolean;
+  readonly database?: string;
   readonly providerType: "sql";
   readonly sql: string;
   readonly channel: "rest" | "socket";

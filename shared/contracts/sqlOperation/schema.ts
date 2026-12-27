@@ -1,4 +1,5 @@
 import { z } from "zod4";
+import { isSingleSelect } from "../../utils/sqlText";
 
 const sourceIdentity = {
   dialect: z.enum(["postgres", "mssql", "sybase"]),
@@ -129,3 +130,53 @@ export const expectedStructureSchema = z.strictObject({
     .max(16),
 });
 export type ExpectedStructure = z.infer<typeof expectedStructureSchema>;
+
+const queryColumn = z.strictObject({
+  name: z.string().min(1).max(256).regex(/\S/),
+  ordinal: z.number().int().min(1).max(1024),
+  odbc_type: z.number().int().optional(),
+  type_system: z.enum(["odbc_fast", "odbc"]).optional(),
+  native_type: z.string().min(1).max(256).regex(/\S/).optional(),
+  nullable: z.boolean().optional(),
+  size: z.number().int().nonnegative().optional(),
+  precision: z.number().int().nonnegative().optional(),
+  scale: z.number().int().nonnegative().optional(),
+});
+
+// Legacy agents may only report names. Never infer ordinals or types from rows.
+export const legacyColumnMetadata = z
+  .array(queryColumn.partial({ ordinal: true }).strip())
+  .max(1024);
+
+export const describeQueryContract = {
+  params: sourceSchemaParamsSchema
+    .pick({ contractVersion: true, database: true, client_token: true })
+    .extend({
+      sql: z
+        .string()
+        .refine((sql) => Buffer.byteLength(sql) <= 1024 * 1024 && isSingleSelect(sql)),
+      params: z.record(z.string(), z.unknown()).optional(),
+      expectedSource: sourceSchemaParamsSchema.shape.expectedSource.optional(),
+      expectedStructure: expectedStructureSchema.optional(),
+    })
+    .refine(
+      (value) =>
+        !!value.database.trim() &&
+        !!value.client_token.trim() &&
+        (!value.expectedStructure || !!value.expectedSource),
+    ),
+  result: z.strictObject({
+    contractVersion: z.literal(1),
+    column_metadata: z
+      .array(queryColumn)
+      .min(1)
+      .max(1024)
+      .refine((columns) =>
+        columns.every(
+          (column, index) =>
+            column.ordinal === index + 1 &&
+            (column.odbc_type === undefined) === (column.type_system === undefined),
+        ),
+      ),
+  }),
+};

@@ -1,5 +1,6 @@
 import { scheduleDeadline, type CancelTimer } from "../utils/timers";
 import { registerSocketCommand } from "./socketEventDispatcher";
+import { checkReadOnlyDispatch } from "../contracts/sqlOperation/readOnly";
 import { resolveCommandTimeoutPolicy } from "./commandTimeoutPolicy";
 import { randomUUID } from "node:crypto";
 
@@ -118,6 +119,7 @@ const ensureRelayBatchCommands = (
     );
   }
 
+  checkReadOnlyDispatch([...commands]);
   const normalized = commands.map((command) => ensureRelayCompatibleCommand(command));
   const seenIds = new Set<string>();
   for (const command of normalized) {

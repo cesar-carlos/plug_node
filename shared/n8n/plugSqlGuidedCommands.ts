@@ -1,4 +1,5 @@
 import type { IExecuteFunctions } from "n8n-workflow";
+import { randomUUID } from "node:crypto";
 
 import { DEFAULT_API_VERSION } from "../contracts/api";
 import type {
@@ -258,6 +259,12 @@ export const buildGuidedSqlCommand = (
       ? options.executionMode
       : undefined;
   const multiResult = toOptionalBoolean(options.multiResult);
+  if (
+    "read_only" in options ||
+    (options.readOnly !== undefined && typeof options.readOnly !== "boolean")
+  )
+    throw new PlugValidationError("Read Only must be a boolean.");
+  const readOnly = options.readOnly === true;
   const preferDbStreaming = toOptionalBoolean(options.preferDbStreaming);
   const page = readSqlNumber("page", options.page);
   const pageSize = readSqlNumber("page_size", options.pageSize);
@@ -308,12 +315,14 @@ export const buildGuidedSqlCommand = (
   const command = applyCommandDefaults(
     {
       method: "sql.execute",
+      ...(readOnly ? { id: randomUUID() } : {}),
       params: {
         sql,
         ...(params ? { params } : {}),
         ...(database ? { database } : {}),
         ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
         options: {
+          ...(readOnly ? { read_only: true } : {}),
           ...(timeoutMs ? { timeout_ms: timeoutMs } : {}),
           ...(maxRows ? { max_rows: maxRows } : {}),
           ...(executionMode ? { execution_mode: executionMode } : {}),

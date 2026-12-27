@@ -221,6 +221,25 @@ const capabilityBuilderValues: INodeProperties[] = [
     },
   },
   {
+    displayName: "Require Agent Read Only",
+    name: "readOnly",
+    type: "boolean",
+    default: false,
+    noDataExpression: true,
+    displayOptions: { show: { providerType: ["sql"] } },
+    description:
+      "Whether to require negotiated read-only execution in addition to fixed SQL and local MCP checks",
+  },
+  {
+    displayName: "Database",
+    name: "database",
+    type: "string",
+    default: "",
+    noDataExpression: true,
+    displayOptions: { show: { providerType: ["sql"], readOnly: [true] } },
+    description: "Fixed target database required for read-only execution",
+  },
+  {
     displayName: "Execution Max Rows",
     name: "executionMaxRows",
     type: "number",

@@ -27,6 +27,7 @@ const readOnlyMethods = new Set([
   "sql.operation.get",
   "sql.describeSource",
   "sql.describeSchema",
+  "sql.describeQuery",
 ]);
 export const commandMayHaveEffects = (method: string): boolean =>
   !readOnlyMethods.has(method);
@@ -57,6 +58,8 @@ export const dispatchEncodedCommand = (
 };
 const recoveryDescription = (operation?: string): string => {
   switch (operation) {
+    case "sql.describeQuery":
+      return "Confira a versão negociada, o banco, o driver e as permissões de leitura. Não substitua a descrição por uma execução SQL.";
     case "agent.getHealth":
       return "Get Agent Health apenas consulta a saúde do agente; não inicia nem altera uma execução. Confira a configuração e a autorização da credencial local e repita somente essa consulta após corrigir a causa. A repetição automática está desativada.";
     case "listAvailable":

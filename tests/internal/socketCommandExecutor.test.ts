@@ -458,6 +458,37 @@ describe("ConsumerSocketExecutionManager", () => {
     manager.close();
   }, 15_000);
 
+  it("should never downgrade read_only when the socket probe fails", async () => {
+    suppressProbeResponse = true;
+    const { createSocketCommandExecutor } =
+      await import("../../packages/n8n-nodes-plug-database/nodes/PlugDatabase/socketCommandExecutor");
+    const fallback = vi.fn();
+    const executor = createSocketCommandExecutor(fallback);
+    try {
+      await expect(
+        executor.execute({
+          session,
+          agentId: "fixture",
+          command: {
+            method: "sql.execute",
+            id: "x",
+            params: {
+              sql: "SELECT 1",
+              database: "fixture",
+              client_token: "test",
+              options: { read_only: true },
+            },
+          },
+          responseMode: "aggregatedJson",
+          timeoutMs: 500,
+        }),
+      ).rejects.toThrow(/fallback is disabled/);
+      expect(fallback).not.toHaveBeenCalled();
+    } finally {
+      executor.close();
+    }
+  });
+
   it("falls back to relay when the capability probe does not get a response", async () => {
     suppressProbeResponse = true;
     const { createSocketCommandExecutor } =

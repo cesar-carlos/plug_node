@@ -130,6 +130,7 @@ export interface PlugSession<
 }
 
 export interface PlugHttpRequestOptions {
+  readonly disableFollowRedirect?: boolean;
   readonly method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   readonly url: string;
   readonly headers?: Record<string, string>;
@@ -161,6 +162,7 @@ export interface RpcCommandBase {
 }
 
 export interface SqlExecuteOptions extends JsonObject {
+  readonly read_only?: true;
   readonly timeout_ms?: number;
   readonly max_rows?: number;
   readonly page?: number;

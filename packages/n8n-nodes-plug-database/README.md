@@ -47,7 +47,7 @@ Choose **Resource**, then **Operation**. For **Tools**, select **Tool Category**
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | SQL              | Validate Context, Execute SQL, Execute Batch, Bulk Insert SQL, Cancel SQL, Discover RPC, Get Agent Profile, Get Client Token Policy                         |
 | Agent Action I/O | List Available Actions, Validate Run, Run, Find Execution, Get Execution, Send Input, Close Input, Get Input Status, Read I/O, Read Complete Output, Cancel |
-| SQL Extensions   | Get Agent Health, Describe Source, Describe Schema, Execute Operation, Get Operation, Cancel Operation                                                      |
+| SQL Extensions   | Get Agent Health, Describe Source, Describe Schema, Describe Query, Execute Operation, Get Operation, Cancel Operation                                      |
 | Client Access    | List Client Agents, Get Client Agent, List Access Requests, Request Agent Access, Revoke Agent Access, Get Client Token, Set Client Token                   |
 | User Access      | List Agent Catalog, List Access Requests, Approve Access Request, Reject Access Request, List Agent Clients, Revoke Agent Client Access                     |
 | Tools            | See the categories below.                                                                                                                                   |
@@ -66,6 +66,16 @@ Choose **Resource**, then **Operation**. For **Tools**, select **Tool Category**
 `JWT Decode` displays the header and claims of a compact JWT without verifying
 its signature or expiration. Treat the output as untrusted data and keep it
 out of authorization decisions.
+
+## Query metadata and read-only SQL
+
+**SQL Extensions → Describe Query** requests column metadata without executing a SELECT. Use Parameters such as `{"contractVersion":1,"database":"Example","sql":"SELECT id FROM dbo.orders"}`. The node supplies the token. The initial agent supports descriptions only on SQL Server and rejects nonempty business parameters.
+
+The initial agent supports protected reads only on PostgreSQL. Both features require a single SELECT from one source with simple unquoted names. Avoid JOINs, CTEs, functions, quotes, comments and locks. Bind business values in PostgreSQL using named parameters.
+
+For **SQL → Execute SQL**, set **Database** and enable **Read Only** to require agent-enforced read-only execution. Advanced mode requires an explicit ID and `params.options.read_only: true`. Omit the flag for ordinary SQL. Disable **Retry On Fail**, **Multi Result** and **Prefer DB Streaming** and omit idempotency keys. Each feature needs independent Hub and agent support. An unavailable feature stops the request without retry or downgrade.
+
+When the agent provides column metadata, **Include Plug Metadata** exposes it in `__plug.column_metadata` on the first item of each aggregated result, including empty results.
 
 ## Remote actions and durable SQL
 

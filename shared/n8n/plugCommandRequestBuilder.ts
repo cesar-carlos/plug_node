@@ -12,7 +12,8 @@ import {
   type RpcSingleCommand,
 } from "../contracts/api";
 import { PlugValidationError } from "../contracts/errors";
-import { parseOptionalJsonObject } from "../utils/json";
+import { requestsReadOnly } from "../contracts/sqlOperation/readOnly";
+import { isRecord, parseOptionalJsonObject } from "../utils/json";
 import {
   assertAdvancedJsonRpcMethod,
   parseAdvancedJsonRpcEnvelope,
@@ -252,6 +253,16 @@ const buildAdvancedCommand = (
     throw new PlugValidationError("Raw JSON-RPC Command is required");
   }
 
+  // Advanced editor input omits secrets. Validate the canonical wire carrier.
+  const params = parsedObject.params;
+  if (
+    parsedObject.method === "sql.execute" &&
+    isRecord(params) &&
+    isRecord(params.options) &&
+    params.options.read_only === true &&
+    params.client_token === undefined
+  )
+    params.client_token = executionContext.resolvedClientToken;
   const parsed = parseAdvancedJsonRpcEnvelope(parsedObject);
   const expectedMethod = operationMethodMap[operation];
   assertAdvancedJsonRpcMethod(parsed, expectedMethod);
@@ -451,7 +462,7 @@ const applySocketSqlAutoPerformanceHints = (
   }
 
   const existingOptions = command.params?.options;
-  if (existingOptions?.multi_result === true) {
+  if (existingOptions?.multi_result === true || requestsReadOnly(command)) {
     return builtRequest;
   }
 
@@ -492,6 +503,12 @@ export const finalizeBuiltCommandRequest = (
   config: PlugClientNodeExecutionConfig,
   operation?: string,
 ): BuiltCommandRequest => {
+  if (
+    !Array.isArray(builtRequest.command) &&
+    requestsReadOnly(builtRequest.command) &&
+    context.getNode().retryOnFail
+  )
+    throw new PlugValidationError("Disable Retry On Fail for read_only requests.");
   if (builtRequest.timeoutMs !== undefined && !Number.isInteger(builtRequest.timeoutMs)) {
     throw new PlugValidationError("timeoutMs must be an integer.");
   }

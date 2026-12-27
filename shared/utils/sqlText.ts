@@ -41,3 +41,15 @@ export const stripSqlCommentsAndStrings = (sql: string): string => {
   parts.push(sql.slice(copied));
   return parts.join("");
 };
+
+// Local preflight only. Enforcement belongs to the negotiated agent and driver.
+export const isSingleSelect = (sql: string): boolean => {
+  const statement = stripSqlCommentsAndStrings(sql).trim().replace(/;$/, "").trim();
+  return (
+    /^(?:select\b|with\b[\s\S]*?\bselect\b)/i.test(statement) &&
+    !statement.includes(";") &&
+    !/(?<![:@.\w])(?:insert|update|delete|merge|drop|alter|create|truncate|exec|execute|grant|revoke|into|call|copy|lock)\b/i.test(
+      statement,
+    )
+  );
+};

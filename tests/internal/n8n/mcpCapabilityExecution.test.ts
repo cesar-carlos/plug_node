@@ -10,6 +10,7 @@ import {
   resolveToolsMergedParams,
 } from "../../../shared/n8n/mcpCapabilityExecution";
 import { createMockExecuteContext } from "../../helpers/mockExecuteFunctions";
+import { parseCapabilityDefinition } from "../../../shared/n8n/mcpServerHelpers";
 
 const credentials = {
   user: "client@example.com",
@@ -68,6 +69,49 @@ const toolsCapability = (): CapabilityDefinition => ({
 });
 
 describe("mcpCapabilityExecution", () => {
+  it("should enforce static read-only configuration without granting control to MCP bindings", async () => {
+    const definition = sqlCapability("SELECT :nomeCliente AS label");
+    const parse = (extra: Record<string, unknown>) =>
+      parseCapabilityDefinition(
+        { ...definition, executionConfig: { ...definition.executionConfig, ...extra } },
+        0,
+      );
+    expect(() => parse({ readOnly: true })).toThrow(/database/);
+    expect(() => parse({ readOnly: "true" })).toThrow(/boolean/);
+    const config = parse({ readOnly: true, database: "fixture" });
+    const context = createMockExecuteContext({
+      credentials,
+      parameters: {},
+      responses: [
+        { statusCode: 200, body: loadFixture("login.success.json") },
+        {
+          statusCode: 409,
+          body: {
+            success: false,
+            error: { code: "CAPABILITY_UNAVAILABLE", message: "disabled" },
+          },
+        },
+      ],
+    });
+    await expect(
+      executeSqlCapability(
+        context,
+        config,
+        { nomeCliente: "sample", readOnly: false, database: "other", limite: 1 },
+        { supportsSocket: false },
+      ),
+    ).rejects.toMatchObject({ code: "CAPABILITY_UNAVAILABLE", retryable: false });
+    expect(context.httpRequestMock).toHaveBeenCalledTimes(2);
+    expect(context.httpRequestMock.mock.calls[1][0].body.command).toMatchObject({
+      id: expect.any(String),
+      method: "sql.execute",
+      params: {
+        database: "fixture",
+        sql: "SELECT :nomeCliente AS label",
+        options: { read_only: true, max_rows: 1 },
+      },
+    });
+  });
   it("should reject mutating SQL before calling the hub", async () => {
     const context = createMockExecuteContext({
       credentials,

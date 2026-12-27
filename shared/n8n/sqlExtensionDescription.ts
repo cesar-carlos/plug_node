@@ -19,6 +19,11 @@ export const buildSqlExtensionProperties = (): INodeProperties[] => [
         action: "Describe source schema",
       },
       {
+        name: "Describe Query",
+        value: "sql.describeQuery",
+        action: "Describe query columns without executing the query",
+      },
+      {
         name: "Execute Operation",
         value: "sql.operation.execute",
         action: "Execute a durable SQL operation",
@@ -60,6 +65,6 @@ export const buildSqlExtensionProperties = (): INodeProperties[] => [
     type: "json",
     default: '{"contractVersion":1,"database":""}',
     description:
-      "Method-specific contract parameters, without credentials. Execute requires a bounded typed plan; get/cancel require the original operationId, fingerprint, sourcePhysicalId and database.",
+      "Method-specific parameters without credentials. Describe Query requires contractVersion 1, database and one SELECT with optional named params. Execute requires a bounded typed plan. Get/cancel require the original operationId, fingerprint, sourcePhysicalId and database.",
   },
 ];

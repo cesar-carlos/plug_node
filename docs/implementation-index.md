@@ -23,6 +23,8 @@ Para outro ajuste, substitua o termo e o caminho do teste. Para localizar um tre
 
 ## SQL, resultados e JSON-RPC
 
+- **sql.execute options.read_only, sql.describeQuery, column_metadata** · [envio único](../shared/contracts/sqlOperation/readOnly.ts) + [esquemas](../shared/contracts/sqlOperation/schema.ts) + [saída](../shared/output/nodeOutput.ts) · [teste](../tests/internal/sqlQuery.test.ts) · [guia](./guia-acoes-remotas-n8n.md#descrever-uma-consulta-e-exigir-somente-leitura)
+
 - **SQL guiado, parâmetros e WHERE** · [plugSqlGuidedCommands](../shared/n8n/plugSqlGuidedCommands.ts) · [teste](../tests/public/plugSqlGuidedCommands.test.ts) · [guia](./ux-decisions.md#guided-sql-ux)
 - **SQL avançado, JSON-RPC e validação** · [plugAdvancedJsonRpcValidation](../shared/n8n/plugAdvancedJsonRpcValidation.ts) · [teste](../tests/public/plugAdvancedJsonRpcValidation.test.ts) · [guia](./error-and-authorization-contracts.md#sql-validation-behavior)
 - **Limites do Hub e tipos de sql.execute, sql.executeBatch e sql.bulkInsert** · [esquemas](../shared/n8n/plugAdvancedJsonRpcMethodSchemas.ts) · [modos guiado e avançado](../tests/public/legacySqlValidation.test.ts) · [guia](./error-and-authorization-contracts.md#sql-validation-behavior)
